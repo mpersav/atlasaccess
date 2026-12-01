@@ -23,6 +23,11 @@ function normalizeUrl(raw) {
   if (u.hash && !u.hash.startsWith('#/')) u.hash = '';
   u.hostname = u.hostname.toLowerCase();
   if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
+  // Site landing page has three equivalent addresses (confirmed on Atlas):
+  // /site/{id}, /site/{id}/dashboard and /site/{id}/landing-page/dashboard.
+  // Use one form so each landing page is audited once.
+  const landing = u.pathname.match(/^\/site\/([^/]+)(?:\/dashboard|\/landing-page\/dashboard)?$/i);
+  if (landing) u.pathname = `/site/${landing[1]}/dashboard`;
   if (SKIP_EXTENSIONS.test(u.pathname)) return { skip: 'document_link' };
   if (SKIP_PATH_PATTERNS.some((re) => re.test(u.pathname))) return { skip: 'non_page_path' };
   return { url: u.toString() };

@@ -36,7 +36,7 @@ function audit(args) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const urls = ['/site/s1/page/p1', '/site/s1/event/e1', '/site/s1/dashboard', '/site/s2/page/gone',
     '/site/s2/event/gone', '/site/s3/page/x', '/site/s1/page/slow', '/site/s1/page/flaky',
-    '/site/s1/page/p1/', '/site/s1/file/abc', '/docs/handbook.pdf', '# comment', ''].map((u) => (u.startsWith('/') ? base + u : u));
+    '/site/s1/page/p1/', '/site/s1', '/site/s1/landing-page/dashboard/', '/site/s1/file/abc', '/docs/handbook.pdf', '# comment', ''].map((u) => (u.startsWith('/') ? base + u : u));
   fs.writeFileSync(path.join(TMP, 'urls.txt'), urls.join('\n'));
   fs.writeFileSync(path.join(TMP, 'expired.txt'), `${base}/site/s1/page/expired\n`);
 
@@ -48,7 +48,7 @@ function audit(args) {
     const page = (p) => db.prepare('SELECT * FROM pages WHERE url = ?').get(base + p);
     const issues = (p) => db.prepare('SELECT issue_type, region, heading_level, details FROM issues WHERE url = ? ORDER BY seq').all(base + p);
     const count = db.prepare('SELECT COUNT(*) n FROM pages').get().n;
-    assert.equal(count, 8, 'dedupe + skip rules: 8 unique page URLs');
+    assert.equal(count, 8, 'dedupe + skip rules (incl. 3 landing-page forms): 8 unique page URLs');
 
     const states = Object.fromEntries(db.prepare('SELECT url, state FROM pages').all().map((x) => [x.url.replace(base, ''), x.state]));
     assert.deepEqual(states, {
