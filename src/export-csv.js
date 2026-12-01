@@ -17,6 +17,9 @@ const PAGES = [
   ['error', 'p.error_text'],
   ['state', 'p.state'], ['page_type', 'p.page_type'], ['attempts', 'p.attempts'],
   ['hidden_heading_count', 'p.hidden_heading_count'], ['admin_bar', 'p.admin_bar'], ['seconds', 'p.seconds'], ['audited_at', 'p.audited_at'],
+  // From the content export (empty until src/import-content.js has run).
+  ['site_name', `(SELECT site_name FROM content c2 WHERE c2.site_id = p.site_id AND c2.site_name IS NOT NULL LIMIT 1)`], ['author', 'c.author'], ['author_status', 'c.author_status'],
+  ['content_status', 'c.content_status'], ['last_validated', 'c.last_validated'],
 ];
 const ISSUES = [
   ['url', 'i.url'], ['site_id', 'p.site_id'], ['title', 'p.page_title'], ['issue_type', 'i.issue_type'],
@@ -24,6 +27,7 @@ const ISSUES = [
   ['region', 'i.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['rule_id', 'i.rule_id'],
   ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
   ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
+  ['site_name', `(SELECT site_name FROM content c2 WHERE c2.site_id = p.site_id AND c2.site_name IS NOT NULL LIMIT 1)`], ['author', 'c.author'], ['author_status', 'c.author_status'],
 ];
 const HEADINGS = [
   ['url', 'h.url'], ['site_id', 'p.site_id'], ['position', 'h.seq'], ['level', 'h.level'], ['text', 'h.text'],
@@ -53,8 +57,8 @@ if (require.main === module) {
   if (!runId) { console.log('No runs yet.'); process.exit(0); }
   const outDir = get('--out', path.join('reports', `${new Date().toISOString().slice(0, 10)}-run${runId}`));
   fs.mkdirSync(outDir, { recursive: true });
-  const n1 = writeCsv(store, path.join(outDir, 'pages.csv'), PAGES, 'FROM pages p WHERE p.run_id = ? ORDER BY p.site_id, p.url', runId);
-  const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url WHERE i.run_id = ? ORDER BY p.site_id, i.url, i.seq', runId);
+  const n1 = writeCsv(store, path.join(outDir, 'pages.csv'), PAGES, 'FROM pages p LEFT JOIN content c ON c.url = p.url WHERE p.run_id = ? ORDER BY p.site_id, p.url', runId);
+  const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url LEFT JOIN content c ON c.url = p.url WHERE i.run_id = ? ORDER BY p.site_id, i.url, i.seq', runId);
   const n3 = writeCsv(store, path.join(outDir, 'headings.csv'), HEADINGS, 'FROM headings h JOIN pages p ON p.run_id = h.run_id AND p.url = h.url WHERE h.run_id = ? ORDER BY p.site_id, h.url, h.seq', runId);
   console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3})`);
 }

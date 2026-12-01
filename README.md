@@ -61,6 +61,20 @@ node src/inspect-landing.js https://atlas.fcps.edu/site/SITE_ID/dashboard
 `summary` prints the state breakdown, seconds per page, issue counts and sites that look
 deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`.
 
+## Content export (site names, authors)
+
+Save the Atlas content export ("Currently published" CSV) in `data\` and import it:
+
+```bash
+node src/import-content.js data/content-export.csv --write-urls data/urls-from-export.txt
+```
+
+This adds `site_name`, `author`, `author_status`, `content_status` and `last_validated` to
+`pages.csv` / `issues.csv`, prints how the export compares with the last audit, and (with
+`--write-urls`) writes a URL list of every site home page plus every content item for the
+next run. Add `--published-only` to leave out unpublished content. The export contains
+staff names: keep it in `data\` (git-ignored).
+
 ## Page states
 
 | state | meaning | retried |

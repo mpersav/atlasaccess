@@ -69,6 +69,32 @@ CREATE TABLE IF NOT EXISTS issues (
   PRIMARY KEY (run_id, url, seq)
 );
 CREATE INDEX IF NOT EXISTS idx_pages_state ON pages(run_id, state);
+-- Snapshot of the Atlas content export (src/import-content.js). Holds staff
+-- names: the database stays in data/, never committed.
+CREATE TABLE IF NOT EXISTS content (
+  url TEXT PRIMARY KEY,
+  site_id TEXT,
+  site_name TEXT,
+  author TEXT,
+  author_status TEXT,
+  creator TEXT,
+  content_type TEXT,
+  content_subtype TEXT,
+  content_status TEXT,
+  content_title TEXT,
+  first_published TEXT,
+  publish_start TEXT,
+  publish_end TEXT,
+  event_start TEXT,
+  event_end TEXT,
+  last_validated TEXT,
+  validation_expired TEXT,
+  must_read TEXT,
+  imported_at TEXT,
+  source_file TEXT,
+  export_created TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_content_site ON content(site_id);
 `;
 
 function openDb(file) {

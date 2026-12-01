@@ -28,4 +28,5 @@ Plan: `docs/atlas-a11y-audit-plan.md` (read §1b before touching selectors or ch
 - `npm run auth` — sign in with Edge, save `auth-state.json`
 - `npm run audit -- --urls data/urls.txt [--limit N] [--new-run]`
 - `npm run summary` / `npm run export`
+- `node src/import-content.js <export.csv> [--write-urls file] [--published-only]` — load the Atlas content export (site names, authors)
 - `npm test` — smoke test against the mock Atlas server (bundled Chromium, no network)
