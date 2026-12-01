@@ -1,0 +1,27 @@
+# Atlas accessibility audit — project rules
+
+Plan: `docs/atlas-a11y-audit-plan.md` (read §1b before touching selectors or checks).
+
+## Scope
+- WCAG 2.1 AA, Atlas (Simpplr) web pages only. Linked PDF/Word files are out of scope.
+- Audit only what authors and Atlas Admins can fix. Template regions (admin bar, nav,
+  breadcrumb, event sidebar, list widgets, related content, content bar) never produce
+  per-page issues; they go to platform notes.
+- Audience: Atlas Admins. Issue text must be plain language and say what to change.
+
+## Conventions
+- Node >= 22.13, CommonJS, built-in `node:sqlite`. Only runtime dependency: `playwright`.
+- Runs on an FCPS Windows PC with Edge (`channel: "msedge"`), SSO via `auth-state.json`.
+- Selectors: match on `data-testid`, `id^=`, plain BEM classes (`Hero-heading`) or
+  `[class*="Module-name"]`. Never on CSS-module build hashes (`___NvAYW`).
+- Hidden = hidden from the accessibility tree (display:none, visibility:hidden, hidden,
+  aria-hidden, inert). Never use size or opacity.
+- Results are written per page to `data/audit.sqlite` as soon as each page finishes.
+- Severity uses axe impact levels: critical / serious / moderate / minor.
+- Never commit `auth-state.json`, `data/` contents or `reports/` (internal URLs and content).
+
+## Commands
+- `npm run auth` — sign in with Edge, save `auth-state.json`
+- `npm run audit -- --urls data/urls.txt [--limit N] [--new-run]`
+- `npm run summary` / `npm run export`
+- `npm test` — smoke test against the mock Atlas server (bundled Chromium, no network)

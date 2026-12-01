@@ -1,0 +1,18 @@
+{
+  "name": "atlas-a11y",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WCAG 2.1 AA accessibility audit runner for Atlas (Simpplr) pages",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "auth": "node auth/save-auth.js",
+    "audit": "node --no-warnings=ExperimentalWarning src/audit.js",
+    "pilot": "node --no-warnings=ExperimentalWarning src/audit.js --limit 50",
+    "summary": "node --no-warnings=ExperimentalWarning src/summary.js",
+    "export": "node --no-warnings=ExperimentalWarning src/export-csv.js",
+    "test": "node --no-warnings=ExperimentalWarning test/smoke.js"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0"
+  }
+}

@@ -1,0 +1,129 @@
+'use strict';
+// SQLite store (Node's built-in node:sqlite, Node >= 22.13). Each page is
+// written in its own transaction as soon as it finishes, so a crash loses at
+// most the pages that were in flight.
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  urls_file TEXT,
+  url_count INTEGER,
+  concurrency INTEGER,
+  browser TEXT,
+  wall_seconds REAL
+);
+CREATE TABLE IF NOT EXISTS pages (
+  run_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  site_id TEXT,
+  content_id TEXT,
+  page_type TEXT,
+  state TEXT,            -- ok | page_unavailable | event_unavailable | site_deactivated | timeout | network
+  status TEXT,           -- Pass | Review | Not audited
+  attempts INTEGER DEFAULT 0,
+  http_status INTEGER,
+  final_url TEXT,
+  doc_title TEXT,
+  page_title TEXT,       -- author/site H1 text
+  h1_count INTEGER,      -- H1s in author regions (title + body)
+  heading_count INTEGER, -- headings in author regions, excluding hidden
+  hidden_heading_count INTEGER,
+  issue_count INTEGER,
+  admin_bar INTEGER,     -- 1 if header.ContentAdminBar was present (excluded)
+  widget_count INTEGER,
+  error_text TEXT,
+  seconds REAL,          -- time for the final attempt
+  audited_at TEXT,
+  PRIMARY KEY (run_id, url)
+);
+CREATE TABLE IF NOT EXISTS headings (
+  run_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  region TEXT,           -- title | site_title | body | widget_title | widget_body
+  widget_index INTEGER,
+  level INTEGER,
+  text TEXT,
+  tag TEXT,
+  hidden INTEGER,        -- hidden from the accessibility tree
+  PRIMARY KEY (run_id, url, seq)
+);
+CREATE TABLE IF NOT EXISTS issues (
+  run_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  issue_type TEXT,
+  rule_id TEXT,
+  severity TEXT,
+  wcag TEXT,
+  region TEXT,
+  heading_level INTEGER,
+  heading_text TEXT,
+  details TEXT,
+  PRIMARY KEY (run_id, url, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_pages_state ON pages(run_id, state);
+`;
+
+function openDb(file) {
+  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
+  db.exec(SCHEMA);
+  return db;
+}
+
+function createRun(db, info) {
+  const r = db.prepare(
+    'INSERT INTO runs (started_at, urls_file, url_count, concurrency, browser) VALUES (?,?,?,?,?)'
+  ).run(new Date().toISOString(), info.urlsFile, info.urlCount, info.concurrency, info.browser);
+  return Number(r.lastInsertRowid);
+}
+
+function latestRunId(db) {
+  const row = db.prepare('SELECT id FROM runs ORDER BY id DESC LIMIT 1').get();
+  return row ? row.id : null;
+}
+
+function finishRun(db, runId, wallSeconds) {
+  db.prepare('UPDATE runs SET finished_at = ?, wall_seconds = COALESCE(wall_seconds,0) + ? WHERE id = ?')
+    .run(new Date().toISOString(), wallSeconds, runId);
+}
+
+function getPageRows(db, runId) {
+  const map = new Map();
+  for (const r of db.prepare('SELECT url, state, attempts FROM pages WHERE run_id = ?').all(runId)) map.set(r.url, r);
+  return map;
+}
+
+function savePage(db, runId, p) {
+  const cols = ['run_id', 'url', 'site_id', 'content_id', 'page_type', 'state', 'status', 'attempts',
+    'http_status', 'final_url', 'doc_title', 'page_title', 'h1_count', 'heading_count',
+    'hidden_heading_count', 'issue_count', 'admin_bar', 'widget_count', 'error_text', 'seconds', 'audited_at'];
+  const row = { ...p, run_id: runId, audited_at: new Date().toISOString() };
+  const values = cols.map((c) => (row[c] === undefined ? null : row[c]));
+  db.exec('BEGIN');
+  try {
+    db.prepare(`INSERT OR REPLACE INTO pages (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...values);
+    db.prepare('DELETE FROM headings WHERE run_id = ? AND url = ?').run(runId, p.url);
+    db.prepare('DELETE FROM issues WHERE run_id = ? AND url = ?').run(runId, p.url);
+    const hs = db.prepare('INSERT INTO headings VALUES (?,?,?,?,?,?,?,?,?)');
+    (p.headings || []).forEach((h, i) =>
+      hs.run(runId, p.url, i + 1, h.region, h.widgetIndex ?? null, h.level, h.text, h.tag, h.hidden ? 1 : 0));
+    const is = db.prepare('INSERT INTO issues VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    (p.issues || []).forEach((x, i) =>
+      is.run(runId, p.url, i + 1, x.issueType, x.ruleId, x.severity, x.wcag, x.region,
+        x.headingLevel ?? null, x.headingText ?? null, x.details ?? null));
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+module.exports = { openDb, createRun, latestRunId, finishRun, getPageRows, savePage };

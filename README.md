@@ -1,0 +1,82 @@
+# Atlas accessibility audit
+
+WCAG 2.1 AA audit runner for Atlas pages. Phase 1 (runner) of `docs/atlas-a11y-audit-plan.md`.
+
+## Setup (FCPS Windows PC)
+
+Requires Node.js 22.13 or newer and Microsoft Edge.
+
+```bash
+npm install
+```
+
+```bash
+npm run auth
+```
+
+`npm run auth` opens Edge on `https://atlas.fcps.edu` (change with `--url`). Sign in, wait for
+the Atlas home page, press Enter. This writes `auth-state.json` (git-ignored).
+
+## Run
+
+Put one URL per line in `data/urls.txt` (see `data/urls.example.txt`).
+
+```bash
+npm run audit -- --urls data/pilot-urls.txt --new-run
+```
+
+| Option | Default | |
+|---|---|---|
+| `--urls` | `data/urls.txt` | URL list |
+| `--limit N` | all | audit only the first N pending URLs |
+| `--concurrency N` | 6 | tabs in the one Edge browser |
+| `--new-run` | off | start a new run instead of resuming the latest one |
+| `--ready-timeout ms` | 20000 | cap for the title/error wait |
+| `--max-attempts N` | 3 | total attempts for timeout/network pages, across restarts |
+| `--channel` | `msedge` | `chromium` uses Playwright's bundled browser |
+| `--headed` | off | show the browser |
+| `--on-auth-expired` | `prompt` | `exit` for unattended runs |
+
+Results go to `data/audit.sqlite` as each page finishes. Ctrl+C stops after pages in
+flight; re-running the same command resumes: pages already in a final state are skipped,
+`timeout`/`network` pages are retried until `--max-attempts`.
+
+If the session expires (redirect to sign-in) the run pauses. Run `npm run auth` in another
+window, then press Enter. The login page is never recorded as a result.
+
+```bash
+npm run summary
+```
+
+```bash
+npm run export
+```
+
+`summary` prints the state breakdown, seconds per page, issue counts and sites that look
+deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`.
+
+## Page states
+
+| state | meaning | retried |
+|---|---|---|
+| `ok` | page loaded and was audited | — |
+| `page_unavailable` | "Page not available" | no |
+| `event_unavailable` | "Event not available" | no |
+| `site_deactivated` | deactivated-site toast within 3 s | no |
+| `timeout` | no title or error state within the ready timeout | yes |
+| `network` | navigation error or HTTP 5xx | yes |
+
+`auth_expired` is never stored; the run pauses instead.
+
+## Heading issues (author regions only)
+
+| issue_type | when |
+|---|---|
+| `MISSING_H1` | no page/event/site title H1, or it's hidden from screen readers |
+| `MULTIPLE_H1` | an H1 inside the rich-text body or widget |
+| `SKIPPED_LEVEL` | e.g. page title (H1) → H3, or H2 → H4 |
+| `HEADING_OUTRANKS_WIDGET` | landing page: H1–H3 inside a rich-text widget under its H3 title |
+| `EMPTY_HEADING` | heading or widget title with no text |
+| `VAGUE_TITLE` | title such as "Page", "Untitled", "New page" |
+
+The admin bar `<h1>Page</h1>` / `<h1>Event</h1>` is excluded and counted in `admin_bar`.

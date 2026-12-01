@@ -1,0 +1,11 @@
+node_modules/
+# Session cookies — never commit
+auth-state.json
+auth/*.json
+# Internal URLs and audit results stay on the FCPS network
+data/*
+!data/.gitkeep
+!data/urls.example.txt
+reports/*
+!reports/.gitkeep
+test/tmp/
