@@ -36,10 +36,17 @@ function printSummary(store, runId) {
   const status = q('SELECT status, COUNT(*) n FROM pages WHERE run_id = ? GROUP BY status ORDER BY n DESC', runId);
   console.log('\nStatus  ' + status.map((r) => `${r.status}: ${r.n}`).join(' · '));
 
-  const issues = q('SELECT issue_type, region, COUNT(*) n, COUNT(DISTINCT url) pages FROM issues WHERE run_id = ? GROUP BY issue_type, region ORDER BY n DESC', runId);
+  const LABEL = { wcag_failure: 'WCAG failures', best_practice: 'Best practice', needs_review: 'Needs review' };
+  const issues = q(`SELECT COALESCE(conformance, 'best_practice') conf, issue_type, region, COUNT(*) n, COUNT(DISTINCT url) pages
+                    FROM issues WHERE run_id = ? GROUP BY conf, issue_type, region
+                    ORDER BY CASE conf WHEN 'wcag_failure' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END, n DESC`, runId);
   if (issues.length) {
     console.log('\nIssues (author regions only)');
-    for (const r of issues) console.log(`  ${r.issue_type.padEnd(24)} ${String(r.region).padEnd(12)} ${String(r.n).padStart(6)} on ${r.pages} page(s)`);
+    let last = null;
+    for (const r of issues) {
+      if (r.conf !== last) { console.log(`  ${LABEL[r.conf] || r.conf}`); last = r.conf; }
+      console.log(`    ${r.issue_type.padEnd(24)} ${String(r.region).padEnd(12)} ${String(r.n).padStart(6)} on ${r.pages} page(s)`);
+    }
   }
 
   const adminBar = one("SELECT SUM(admin_bar) n FROM pages WHERE run_id = ? AND state = 'ok'", runId).n || 0;

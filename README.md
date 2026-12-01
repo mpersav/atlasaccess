@@ -70,6 +70,11 @@ deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`
 
 ## Heading issues (author regions only)
 
+All heading issues are **best practice**, not WCAG failures: WCAG doesn't require
+headings in sequence or a single H1. They help meet 1.3.1 / 2.4.6, and exports label
+them "Best practice (helps 1.3.1)". Every issue has a `conformance` value:
+`WCAG failure`, `Best practice` or `Needs review`.
+
 | issue_type | when |
 |---|---|
 | `MISSING_H1` | no page/event/site title H1, or it's hidden from screen readers |

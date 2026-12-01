@@ -21,7 +21,9 @@ const PAGES = [
 const ISSUES = [
   ['url', 'i.url'], ['site_id', 'p.site_id'], ['title', 'p.page_title'], ['issue_type', 'i.issue_type'],
   ['severity', 'i.severity'], ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['details', 'i.details'],
-  ['region', 'i.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['rule_id', 'i.rule_id'], ['wcag', 'i.wcag'],
+  ['region', 'i.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['rule_id', 'i.rule_id'],
+  ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
+  ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
 ];
 const HEADINGS = [
   ['url', 'h.url'], ['site_id', 'p.site_id'], ['position', 'h.seq'], ['level', 'h.level'], ['text', 'h.text'],

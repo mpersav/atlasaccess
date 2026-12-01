@@ -3,7 +3,16 @@
 // "Heading outline rule"). Template regions (admin bar, nav, breadcrumb,
 // event sidebar, related content, list widgets...) are never read.
 
+// Heading-structure checks are best practice, not WCAG failures: WCAG does
+// not require sequential levels or a single H1 (axe tags its equivalents
+// "best-practice" too). They support these criteria, so `wcag` names them,
+// and `conformance` says how firmly the issue fails.
 const WCAG = { order: '1.3.1', empty: '2.4.6', h1: '1.3.1' };
+const CONFORMANCE_LABEL = {
+  wcag_failure: 'WCAG failure',
+  best_practice: 'Best practice',
+  needs_review: 'Needs review',
+};
 
 // Words that make a page/site/widget title uninformative on its own.
 const VAGUE_TITLES = /^(page|event|untitled|new page|new event|test|home|title|welcome|copy of .*|draft|tbd|n\/a|\.+|-+)$/i;
@@ -132,9 +141,9 @@ function extractHeadingsInPage(pageType) {
   return result;
 }
 
-function issue(issueType, severity, wcag, region, h, details) {
+function issue(issueType, severity, wcag, region, h, details, conformance = 'best_practice') {
   return {
-    issueType, ruleId: `atlas-${issueType.toLowerCase().replace(/_/g, '-')}`, severity, wcag, region,
+    issueType, ruleId: `atlas-${issueType.toLowerCase().replace(/_/g, '-')}`, severity, wcag, region, conformance,
     headingLevel: h ? h.level : null, headingText: h ? h.text : null, details,
   };
 }
@@ -225,4 +234,4 @@ async function runHeadingCheck(page, pageType) {
   return { ...evaluateHeadings(ex), adminBar: ex.adminBar, widgetCount: ex.widgets.length, detectedType: ex.detectedType };
 }
 
-module.exports = { runHeadingCheck, evaluateHeadings, extractHeadingsInPage };
+module.exports = { runHeadingCheck, evaluateHeadings, extractHeadingsInPage, CONFORMANCE_LABEL };

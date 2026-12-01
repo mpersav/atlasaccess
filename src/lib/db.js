@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS issues (
   issue_type TEXT,
   rule_id TEXT,
   severity TEXT,
-  wcag TEXT,
+  wcag TEXT,             -- related WCAG criterion
+  conformance TEXT,      -- wcag_failure | best_practice | needs_review
   region TEXT,
   heading_level INTEGER,
   heading_text TEXT,
@@ -75,6 +76,9 @@ function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
   db.exec(SCHEMA);
+  // Databases created before the conformance column existed.
+  const cols = db.prepare('PRAGMA table_info(issues)').all().map((c) => c.name);
+  if (!cols.includes('conformance')) db.exec('ALTER TABLE issues ADD COLUMN conformance TEXT');
   return db;
 }
 
@@ -115,9 +119,10 @@ function savePage(db, runId, p) {
     const hs = db.prepare('INSERT INTO headings VALUES (?,?,?,?,?,?,?,?,?)');
     (p.headings || []).forEach((h, i) =>
       hs.run(runId, p.url, i + 1, h.region, h.widgetIndex ?? null, h.level, h.text, h.tag, h.hidden ? 1 : 0));
-    const is = db.prepare('INSERT INTO issues VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    const is = db.prepare(`INSERT INTO issues (run_id, url, seq, issue_type, rule_id, severity, wcag, conformance,
+      region, heading_level, heading_text, details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
     (p.issues || []).forEach((x, i) =>
-      is.run(runId, p.url, i + 1, x.issueType, x.ruleId, x.severity, x.wcag, x.region,
+      is.run(runId, p.url, i + 1, x.issueType, x.ruleId, x.severity, x.wcag, x.conformance ?? null, x.region,
         x.headingLevel ?? null, x.headingText ?? null, x.details ?? null));
     db.exec('COMMIT');
   } catch (e) {

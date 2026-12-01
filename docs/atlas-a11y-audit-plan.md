@@ -146,6 +146,8 @@ axe "incomplete" (needs-review) results are stored separately and **never** coun
 
 Severity labels: axe's own impact levels (critical/serious/moderate/minor). Custom checks are mapped to the same four levels.
 
+**Conformance labels (decided after the pilot):** each issue is a `WCAG failure`, `Best practice` or `Needs review`. Heading-order checks (skipped levels, multiple/missing H1, heading outranks widget title, empty heading) are **Best practice (helps 1.3.1 / 2.4.6)**: WCAG doesn't require sequential levels or one H1, and axe tags `heading-order`, `page-has-heading-one` and `empty-heading` as best practice too. Reports must not call them WCAG failures.
+
 ## 4. Reports for Atlas Admins
 
 1. **Dashboard** (one HTML file): pages audited / failed to load, issues by rule and severity, platform issues listed separately, worst 20 sites, trend vs the previous run.

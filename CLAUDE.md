@@ -18,6 +18,10 @@ Plan: `docs/atlas-a11y-audit-plan.md` (read §1b before touching selectors or ch
   aria-hidden, inert). Never use size or opacity.
 - Results are written per page to `data/audit.sqlite` as soon as each page finishes.
 - Severity uses axe impact levels: critical / serious / moderate / minor.
+- Every issue has `conformance`: `wcag_failure` only when it clearly fails a WCAG
+  2.1 AA criterion; `best_practice` for structure advice (all heading-order checks,
+  axe `best-practice` rules); `needs_review` when a person must decide. Never call
+  a best-practice issue a WCAG failure in reports.
 - Never commit `auth-state.json`, `data/` contents or `reports/` (internal URLs and content).
 
 ## Commands
