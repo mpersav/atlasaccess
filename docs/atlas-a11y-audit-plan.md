@@ -148,6 +148,54 @@ Severity labels: axe's own impact levels (critical/serious/moderate/minor). Cust
 
 **Conformance labels (decided after the pilot):** each issue is a `WCAG failure`, `Best practice` or `Needs review`. Heading-order checks (skipped levels, multiple/missing H1, heading outranks widget title, empty heading) are **Best practice (helps 1.3.1 / 2.4.6)**: WCAG doesn't require sequential levels or one H1, and axe tags `heading-order`, `page-has-heading-one` and `empty-heading` as best practice too. Reports must not call them WCAG failures.
 
+## 3b. Phase 2 check catalog (detailed)
+
+Added after the full Phase 1 run. Every check runs only on author regions (§1b): rich-text body, rich-text widgets, title, cover/header image alt, embeds. Each has a conformance label (WCAG failure / Needs review / Best practice) and a default **suggested fix by** (Admin = quick edit without knowing the content; Owner = needs someone who knows what the content means).
+
+### A. Automatic, reported as WCAG failures
+| Check | How | WCAG | Fix by |
+|---|---|---|---|
+| Body image with no `alt` attribute | axe `image-alt` | 1.1.1 | Owner |
+| Linked image / icon link with no accessible name | axe `link-name` | 2.4.4, 4.1.2 | Owner |
+| Empty link (no text at all) | axe `link-name` | 2.4.4 | Admin (remove) |
+| Text contrast below 4.5:1 (3:1 for large/bold text), **including table headers and cells with editor background colors** | axe `color-contrast` on body only | 1.4.3 | Admin (pick a darker color) |
+| Table header cells that label nothing / broken `headers` references | axe `th-has-data-cells`, `td-headers-attr` | 1.3.1 | Admin |
+| Embed (iframe) with no title, or a meaningless one (`"undefined"`, `"iframe"`, `"embed"`) | axe `frame-title` + custom | 4.1.2 | Admin |
+| Native `<video>` without captions track | axe `video-caption` | 1.2.2 | Owner |
+| Broken list markup, ARIA errors, unnamed buttons in custom HTML widgets | axe `list`, `listitem`, `aria-*`, `button-name` | 1.3.1, 4.1.2 | Admin |
+
+### B. Automatic flags that need a person (Needs review, never counted as failures)
+| Check | Signal | WCAG | Fix by |
+|---|---|---|---|
+| **Data table with no header cells** | table ≥ 3 rows × ≥ 2 columns, no `th`/header roles, consistent column count | 1.3.1 | Admin (set header row) |
+| Layout table | 1 column, or headings/images inside cells, or nested tables | 1.3.1 | Admin |
+| Complex table without `scope` | > 1 header row, merged header cells | 1.3.1 | Admin |
+| Data table without caption | advisory | — | Admin |
+| **Blank alt on a probably informative image** | under a heading or by a numbered list, ≥ 300 px wide, several in a row, words like screenshot/step/click/flyer/chart/map | 1.1.1 | Owner |
+| Poor alt text | file name, "image of / picture of", "decorative / banner / header / image", > 150 chars, same as nearby text or title, same alt on different images | 1.1.1 | Owner |
+| Image probably contains text (flyer, infographic, screenshot of text) | file name/alt words, large poster aspect ratio; optional OCR later | 1.4.5 | Owner |
+| Text over a background image (contrast can't be computed) | axe `color-contrast` incomplete | 1.4.3 | Owner |
+| **Fake heading** | whole paragraph bold/large, short (< 80 chars), followed by more text | 1.3.1 | Admin (make it a real heading) |
+| **Fake list** | consecutive paragraphs starting with •, -, *, 1. 2. | 1.3.1 | Admin |
+| Vague link text | "click here", "here", "read more", "link", "more", "this" | 2.4.4 | Admin |
+| Raw URL as link text | text is a URL | 2.4.4 | Admin |
+| Same link text, different destinations | within a page | 2.4.4 | Admin |
+| Link to a document without saying so | href to .pdf/.docx/.xlsx/.pptx/Drive/SharePoint file and no file type in text; also builds a **document inventory** for a later document audit | 2.4.4 | Admin |
+| Sensory/color-only instructions | "in red", "highlighted in", "the green button", "see right/below" | 1.3.3, 1.4.1 | Owner |
+| Video embeds (YouTube, Vimeo, Stream) | inventory for manual caption check | 1.2.2 | Owner |
+| Embedded forms (Microsoft Forms, Google Forms) | inventory for manual check | 4.1.2 | Owner |
+
+### C. Best practice (advisory)
+New-window links without a warning (3.2.5 is AAA) · emoji at the start of headings or link text · two headings merged into one · very long headings (> 120 chars, probably a styled paragraph) · long passages in ALL CAPS · underlined text that is not a link · empty paragraphs used for spacing.
+
+### D. Not automatable (manual spot-check)
+Whether alt text is accurate · whether captions are accurate · whether reading order makes sense · what a color means · keyboard use inside third-party embeds. The report lists candidates (B) so the manual work is targeted.
+
+### Technical notes
+- Fonts can stay blocked: contrast uses computed font size/weight, not the font file. Images stay blocked too: alt is in the markup, axe treats background images as needs-review either way, and report thumbnails link to the image on Atlas (admins are signed in). Rendered width for the "≥ 300 px" signal uses layout size/`width` attributes; if that proves unreliable, allow image requests from the Atlas file host only.
+- axe adds roughly 0.5–1.5 s per page, so a full run is estimated at 90–100 minutes.
+- Landing-page site header images: a missing `alt` attribute is a platform issue (Simpplr); present alt text is checked for quality as site-manager content.
+
 ## 4. Reports for Atlas Admins
 
 1. **Dashboard** (one HTML file): pages audited / failed to load, issues by rule and severity, platform issues listed separately, worst 20 sites, trend vs the previous run.
