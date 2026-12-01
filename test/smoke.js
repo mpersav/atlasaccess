@@ -78,8 +78,9 @@ function audit(args) {
     // Landing: all 4 widgets loaded (stability wait), list widget excluded.
     const d = page('/site/s1/dashboard');
     assert.equal(d.page_type, 'landing');
-    assert.equal(d.widget_count, 4, 'waited for all widgets');
-    assert.deepEqual(issues('/site/s1/dashboard').map((i) => i.issue_type), ['HEADING_OUTRANKS_WIDGET', 'SKIPPED_LEVEL', 'EMPTY_HEADING']);
+    assert.equal(d.widget_count, 5, 'waited for all widgets; nested container not counted as a widget');
+    assert.deepEqual(issues('/site/s1/dashboard').map((i) => i.issue_type), ['HEADING_OUTRANKS_WIDGET', 'SKIPPED_LEVEL', 'EMPTY_HEADING', 'HEADING_OUTRANKS_WIDGET']);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM headings WHERE text = 'Health Plans'").get().n, 1, 'nested widget heading counted once');
 
     // Run 2: resume with a higher attempt cap → only the timeout page is retried.
     r = await audit(['--urls', path.join(TMP, 'urls.txt'), '--max-attempts', '3']);

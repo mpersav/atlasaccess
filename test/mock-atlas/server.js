@@ -51,6 +51,8 @@ const widgets = [
   `<h3 id="tile-widget-heading-2"></h3>${body('<p>No headings</p>')}`,
   `<h3 id="tile-widget-heading-3">People</h3><div class="TileList"><div class="ListingItem"><h2>Jane Doe</h2></div></div>`,
   `<h3 id="tile-widget-heading-4">Forms</h3>${body('<h4>Section</h4><h5>Sub</h5>')}<iframe title="undefined"></iframe>`,
+  // Container widget holding a nested grid item: its heading must be counted once.
+  `<div class="grid-stack grid-stack-nested"><div class="grid-stack-item"><h3 id="tile-widget-heading-5">Benefits</h3>${body('<h3>Health Plans</h3>')}</div></div>`,
 ];
 const landingScript = `<script>
 setTimeout(() => {

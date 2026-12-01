@@ -79,9 +79,16 @@ function extractHeadingsInPage(pageType) {
 
   const HEADING_SEL = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const notTemplate = (el) => !el.closest(EXCLUDE);
-  const bodiesIn = (root) => [...root.querySelectorAll('[data-testid="tiptap-content"] .ProseMirror')].filter(notTemplate);
+  // Each heading element is read at most once, even if containers are nested.
+  const seenHeadings = new Set();
+  // Outermost rich-text bodies only (a body nested in another is already covered).
+  const bodiesIn = (root) => [...root.querySelectorAll('[data-testid="tiptap-content"] .ProseMirror')]
+    .filter(notTemplate)
+    .filter((b) => !b.parentElement.closest('[data-testid="tiptap-content"] .ProseMirror'));
   const headingsIn = (body, region, wi) =>
-    [...body.querySelectorAll(HEADING_SEL)].filter(notTemplate).map((h) => describe(h, region, wi)).filter(Boolean);
+    [...body.querySelectorAll(HEADING_SEL)].filter(notTemplate)
+      .filter((h) => !seenHeadings.has(h) && seenHeadings.add(h))
+      .map((h) => describe(h, region, wi)).filter(Boolean);
 
   const result = {
     adminBar: !!document.querySelector('header.ContentAdminBar'),
@@ -100,17 +107,21 @@ function extractHeadingsInPage(pageType) {
 
   if (type === 'landing') {
     if (siteTitle) result.title = describe(siteTitle, 'site_title', null);
+    // Grid items can be nested; each title/body belongs to its closest grid item.
     const grid = [...document.querySelectorAll('.grid-stack-item')].filter(notTemplate);
+    const indexOf = new Map(grid.map((item, i) => [item, i]));
     const seenBodies = new Set();
-    grid.forEach((item, i) => {
-      const titleEl = item.querySelector('[id^="tile-widget-heading-"]');
-      const bodies = bodiesIn(item);
+    for (const [item, i] of indexOf) {
+      const titleEl = [...item.querySelectorAll('[id^="tile-widget-heading-"]')].find((t) => t.closest('.grid-stack-item') === item);
+      const bodies = bodiesIn(item).filter((b) => b.closest('.grid-stack-item') === item);
       bodies.forEach((b) => seenBodies.add(b));
-      const w = { index: i, title: titleEl && notTemplate(titleEl) ? describe(titleEl, 'widget_title', i) : null, hasRichText: bodies.length > 0 };
+      const hasContent = !!titleEl || bodies.length > 0;
+      if (!hasContent && item.querySelector('.grid-stack-item')) continue; // pure container
+      const w = { index: i, title: titleEl && notTemplate(titleEl) && !seenHeadings.has(titleEl) && seenHeadings.add(titleEl) ? describe(titleEl, 'widget_title', i) : null, hasRichText: bodies.length > 0 };
       result.widgets.push(w);
       if (w.title) result.headings.push(w.title);
       for (const b of bodies) result.headings.push(...headingsIn(b, 'widget_body', i));
-    });
+    }
     // Rich text outside any widget (unexpected layout): treat as page body.
     for (const b of bodiesIn(document)) if (!seenBodies.has(b)) result.headings.push(...headingsIn(b, 'body', null));
   } else {
