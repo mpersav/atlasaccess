@@ -156,6 +156,16 @@ Severity labels: axe's own impact levels (critical/serious/moderate/minor). Cust
 4. **Exports:** `pages.csv`, `issues.csv`, `headings.csv` (same columns as today, plus `rule_id`, `wcag`, `region`, `fingerprint`), and one combined XLSX.
 5. **Load-status list:** pages that couldn't be audited and why, so they can be checked by hand or removed from the URL list.
 
+**Triage workflow (agreed after the pilot):** Atlas Admins review the results. Small, simple fixes they make themselves; major fixes go to the site owners. So the export needs:
+- an Excel workbook with an **Issues** tab (site name + owner(s), page title + link, issue, label, what's wrong, how to fix, **suggested fix by: Admin / Site owner**, stable issue ID) plus admin-filled columns **Decision**, **Status**, **Notes**;
+- a **Sites** tab (owner(s), pages, issues split Admin vs Site owner) to drive owner notifications;
+- optional one file per site with only site-owner issues;
+- on re-runs, each issue marked **Fixed / Still open / New** by issue ID.
+
+The tool only *suggests* who fixes; admins decide. Default: heading levels and empty headings → Admin; informative-image alt text, link text, table structure, captions, header-image contrast → Site owner.
+
+**Site owners** will come from an Atlas admin export (Manage → Sites), joined on site ID. Details to settle: export format and column names.
+
 Reports stay on the FCPS network because they contain internal URLs and content.
 
 ## 5. Build phases (Claude Code)
@@ -179,3 +189,4 @@ Reports stay on the FCPS network because they contain internal URLs and content.
 - Whether the deactivated-site pop-up shows for all staff or only site admins (doesn't block the build; see the error-state rule).
 - How `visited-urls.txt` was generated, and whether Simpplr can export a page list with last-modified dates (needed for incremental runs).
 - Whether Atlas admins can raise template issues with Simpplr directly.
+- Site-owner admin export: what it contains and its column names (for the triage workbook).
