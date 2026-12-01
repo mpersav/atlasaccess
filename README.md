@@ -68,7 +68,8 @@ deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`
 | `ok` | page loaded and was audited | — |
 | `page_unavailable` | "Page not available" | no |
 | `event_unavailable` | "Event not available" | no |
-| `site_deactivated` | deactivated-site toast within 3 s | no |
+| `page_not_found` | "Page not found" card | no |
+| `site_deactivated` | "site is deactivated" pop-up within 3 s | no |
 | `timeout` | no title or error state within the ready timeout | yes |
 | `network` | navigation error or HTTP 5xx | yes |
 

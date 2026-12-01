@@ -20,7 +20,7 @@ const { runHeadingCheck } = require('./checks/headings');
 const db = require('./lib/db');
 const { printSummary } = require('./summary');
 
-const TERMINAL_STATES = new Set(['ok', 'page_unavailable', 'event_unavailable', 'site_deactivated']);
+const TERMINAL_STATES = new Set(['ok', 'page_unavailable', 'event_unavailable', 'page_not_found', 'site_deactivated']);
 const RETRYABLE = new Set(['timeout', 'network']);
 const BLOCKED_TYPES = new Set(['image', 'media', 'font']);
 const ANALYTICS = /google-analytics\.com|googletagmanager\.com|analytics\.|segment\.(io|com)|pendo\.io|hotjar\.com|newrelic\.com|nr-data\.net|mixpanel\.com|amplitude\.com|fullstory\.com|heap(analytics)?\.(io|com)|clarity\.ms|doubleclick\.net|sentry\.io/i;

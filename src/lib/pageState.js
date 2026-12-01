@@ -50,17 +50,28 @@ async function loadAndClassify(page, url, opts) {
     return { state: 'network', httpStatus, finalUrl: page.url(), errorText: `HTTP ${httpStatus}` };
   }
 
-  // Wait for the first of: title H1, error H1, deactivated toast, or an SSO bounce.
+  // Wait for the first of: title H1, "not available" H1, deactivated-site
+  // message, "Page not found" card, or an SSO bounce.
   let found;
   try {
     const handle = await page.waitForFunction(
       ({ sel, loginRe }) => {
         if (new RegExp(loginRe, 'i').test(location.hostname + location.pathname)) return 'login';
         if (document.querySelector(sel.error)) return 'error';
-        const t = document.querySelector(sel.toast);
-        if (t && /deactivated/i.test(t.textContent || '')) return 'deactivated';
         if (document.querySelector(sel.title)) return 'title';
-        return false;
+        // Only reached when there's no page title (a real page could mention
+        // these words). Reads text nodes only, never script/style contents.
+        // Deactivated sites' home pages show a plain "Page not found" card (no
+        // stable class seen yet), so it's matched on its exact text.
+        const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/;
+        const walker = document.createTreeWalker(document.body || document, NodeFilter.SHOW_TEXT);
+        let notFound = false;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (n.parentElement && SKIP.test(n.parentElement.tagName)) continue;
+          if (/site (is|has been) deactivated|deactivated site/i.test(n.nodeValue)) return 'deactivated';
+          if (/^\s*page not found\s*$/i.test(n.nodeValue)) notFound = true;
+        }
+        return notFound ? 'not_found' : false;
       },
       { sel: SEL, loginRe: LOGIN_URL.source },
       { timeout: readyTimeout, polling: 250 }
@@ -78,18 +89,26 @@ async function loadAndClassify(page, url, opts) {
   if (found === 'login') throw new AuthExpiredError(page.url());
 
   if (found === 'deactivated') {
-    return { state: 'site_deactivated', httpStatus, finalUrl: page.url(), errorText: await toastText(page) };
+    return { state: 'site_deactivated', httpStatus, finalUrl: page.url(), errorText: await deactivatedText(page) };
   }
 
-  if (found === 'error') {
-    const errText = ((await page.locator(SEL.error).first().textContent().catch(() => '')) || '').trim();
-    const base = /event not available/i.test(errText) ? 'event_unavailable' : 'page_unavailable';
-    // Upgrade to site_deactivated if the toast shows up within 3 s.
-    const deactivated = await page.waitForFunction(
-      (sel) => { const t = document.querySelector(sel); return !!t && /deactivated/i.test(t.textContent || ''); },
-      SEL.toast, { timeout: 3000, polling: 250 }
-    ).then(() => true, () => false);
-    if (deactivated) return { state: 'site_deactivated', httpStatus, finalUrl: page.url(), errorText: await toastText(page) };
+  if (found === 'error' || found === 'not_found') {
+    let base = 'page_not_found';
+    let errText = 'Page not found';
+    if (found === 'error') {
+      errText = ((await page.locator(SEL.error).first().textContent().catch(() => '')) || '').trim();
+      base = /event not available/i.test(errText) ? 'event_unavailable' : 'page_unavailable';
+    }
+    // Upgrade to site_deactivated if the deactivated-site pop-up shows up within 3 s.
+    const deactivated = await page.waitForFunction(() => {
+      const walker = document.createTreeWalker(document.body || document, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement && /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
+        if (/site (is|has been) deactivated|deactivated site/i.test(n.nodeValue)) return true;
+      }
+      return false;
+    }, null, { timeout: 3000, polling: 250 }).then(() => true, () => false);
+    if (deactivated) return { state: 'site_deactivated', httpStatus, finalUrl: page.url(), errorText: await deactivatedText(page) };
     return { state: base, httpStatus, finalUrl: page.url(), errorText: errText };
   }
 
@@ -121,9 +140,16 @@ async function waitForStable(page, selector, { quietMs, capMs }) {
   ).catch(() => {});
 }
 
-async function toastText(page) {
-  const t = await page.locator(SEL.toast).first().textContent().catch(() => '');
-  return (t || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+// The sentence that mentions deactivation (pop-up text), for the record.
+async function deactivatedText(page) {
+  return page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement && /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
+      if (/deactivated/i.test(n.nodeValue)) return n.nodeValue.replace(/\s+/g, ' ').trim().slice(0, 300);
+    }
+    return 'Site deactivated';
+  }).catch(() => 'Site deactivated');
 }
 
 function firstLine(s) { return String(s).split('\n')[0].slice(0, 300); }

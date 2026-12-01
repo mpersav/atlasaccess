@@ -80,6 +80,11 @@ function start(port = 0) {
       case '/site/s2/page/gone': return send(shell(errorPage('Page')));
       case '/site/s2/event/gone': return send(shell(errorPage('Event')));
       case '/site/s3/page/x': return send(shell(errorPage('Page'), { toast: 'This site has been deactivated' }));
+      // Deactivated site home page: "Page not found" card, then a pop-up outside .Toastify.
+      case '/site/s4/dashboard': return send(shell('<div class="NotFound-module-card___Ab12"><div><strong>Page not found</strong></div><p>We\'ve not been able to find the page you\'re looking for</p></div>', { toast: null }) + '<script>setTimeout(() => { const t = document.createElement("div"); t.setAttribute("role", "alert"); t.textContent = "The site is deactivated"; document.body.appendChild(t); }, 1200);</script>');
+      case '/site/s5/dashboard': return send(shell('<div class="NotFound-module-card___Ab12"><strong>Page not found</strong></div>'));
+      // A real page that merely mentions the words must stay ok.
+      case '/site/s1/page/mentions': return send(shell('<h1 class="Hero-heading">Troubleshooting</h1>' + body('<h2>Page not found</h2><p>If a site is deactivated, ask the owner.</p>')));
       case '/site/s1/page/slow': return send('<!doctype html><title>Atlas</title><div id="root"></div>'); // never renders
       case '/site/s1/page/flaky': // 503 on the first request, works after
         if (dropCount++ === 0) { res.writeHead(503); return res.end('busy'); }

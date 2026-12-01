@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS pages (
   site_id TEXT,
   content_id TEXT,
   page_type TEXT,
-  state TEXT,            -- ok | page_unavailable | event_unavailable | site_deactivated | timeout | network
+  state TEXT,            -- ok | page_unavailable | event_unavailable | page_not_found | site_deactivated | timeout | network
   status TEXT,           -- Pass | Review | Not audited
   attempts INTEGER DEFAULT 0,
   http_status INTEGER,
