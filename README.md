@@ -52,6 +52,12 @@ npm run summary
 npm run export
 ```
 
+To see how a landing page's widgets are nested and which headings each holds:
+
+```bash
+node src/inspect-landing.js https://atlas.fcps.edu/site/SITE_ID/dashboard
+```
+
 `summary` prints the state breakdown, seconds per page, issue counts and sites that look
 deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`.
 

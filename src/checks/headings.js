@@ -116,17 +116,37 @@ function extractHeadingsInPage(pageType) {
 
   if (type === 'landing') {
     if (siteTitle) result.title = describe(siteTitle, 'site_title', null);
-    // Grid items can be nested; each title/body belongs to its closest grid item.
+    // Grid items can be nested; each title/body belongs to its closest grid
+    // item. A rich-text item without its own title sits under the title of the
+    // nearest enclosing item that has one (e.g. a titled container widget).
     const grid = [...document.querySelectorAll('.grid-stack-item')].filter(notTemplate);
     const indexOf = new Map(grid.map((item, i) => [item, i]));
+    const ownTitle = new Map(grid.map((item) => [item,
+      [...item.querySelectorAll('[id^="tile-widget-heading-"]')].find((t) => t.closest('.grid-stack-item') === item && notTemplate(t)) || null]));
+    const titleObj = new Map(); // title element -> described heading (described once)
+    const titleFor = (el, i) => {
+      if (!titleObj.has(el)) {
+        seenHeadings.add(el);
+        titleObj.set(el, describe(el, 'widget_title', i));
+      }
+      return titleObj.get(el);
+    };
     const seenBodies = new Set();
     for (const [item, i] of indexOf) {
-      const titleEl = [...item.querySelectorAll('[id^="tile-widget-heading-"]')].find((t) => t.closest('.grid-stack-item') === item);
       const bodies = bodiesIn(item).filter((b) => b.closest('.grid-stack-item') === item);
       bodies.forEach((b) => seenBodies.add(b));
-      const hasContent = !!titleEl || bodies.length > 0;
-      if (!hasContent && item.querySelector('.grid-stack-item')) continue; // pure container
-      const w = { index: i, title: titleEl && notTemplate(titleEl) && !seenHeadings.has(titleEl) && seenHeadings.add(titleEl) ? describe(titleEl, 'widget_title', i) : null, hasRichText: bodies.length > 0 };
+      const own = ownTitle.get(item);
+      if (!own && !bodies.length) continue; // layout container, nothing of its own
+      let baseEl = own;
+      for (let a = item.parentElement && item.parentElement.closest('.grid-stack-item'); !baseEl && a; a = a.parentElement && a.parentElement.closest('.grid-stack-item')) {
+        baseEl = ownTitle.get(a) || null;
+      }
+      const w = {
+        index: i,
+        title: own ? titleFor(own, i) : null,                       // checked for empty/vague text
+        base: baseEl ? titleFor(baseEl, indexOf.get(baseEl.closest('.grid-stack-item'))) : null, // level the body sits under
+        hasRichText: bodies.length > 0,
+      };
       result.widgets.push(w);
       if (w.title) result.headings.push(w.title);
       for (const b of bodies) result.headings.push(...headingsIn(b, 'widget_body', i));
@@ -211,7 +231,8 @@ function evaluateHeadings(ex) {
         else if (VAGUE_TITLES.test(wt.text)) issues.push(issue('VAGUE_TITLE', 'minor', WCAG.empty, 'widget_title', wt, `Widget title "${wt.text}" is vague`));
       }
       const seq = byWidget.get(w.index) || [];
-      if (wt) walk(seq, wt.level, { widgetTitle: true, baseLabel: `widget title (H${wt.level})`, titleName: 'site title' });
+      const bt = w.base && !w.base.hidden ? w.base : null;
+      if (bt) walk(seq, bt.level, { widgetTitle: true, baseLabel: `widget title (H${bt.level})`, titleName: 'site title' });
       else walk(seq, 1, { widgetTitle: false, baseLabel: 'site title (H1)', titleName: 'site title' });
     }
     walk(vis.filter((h) => h.region === 'body'), 1, { widgetTitle: false, baseLabel: 'site title (H1)', titleName: 'site title' });

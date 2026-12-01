@@ -53,6 +53,8 @@ const widgets = [
   `<h3 id="tile-widget-heading-4">Forms</h3>${body('<h4>Section</h4><h5>Sub</h5>')}<iframe title="undefined"></iframe>`,
   // Container widget holding a nested grid item: its heading must be counted once.
   `<div class="grid-stack grid-stack-nested"><div class="grid-stack-item"><h3 id="tile-widget-heading-5">Benefits</h3>${body('<h3>Health Plans</h3>')}</div></div>`,
+  // Titled container whose nested rich-text item has no title of its own (like "Atlas Essentials").
+  `<h3 id="tile-widget-heading-6">Help</h3><div class="grid-stack grid-stack-nested"><div class="grid-stack-item">${body('<h2>Need Atlas Support?</h2>')}</div></div>`,
 ];
 const landingScript = `<script>
 setTimeout(() => {
