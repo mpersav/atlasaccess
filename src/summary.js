@@ -52,14 +52,27 @@ function printSummary(store, runId) {
   const adminBar = one("SELECT SUM(admin_bar) n FROM pages WHERE run_id = ? AND state = 'ok'", runId).n || 0;
   if (adminBar) console.log(`\nPlatform note: admin bar (template H1 "Page"/"Event") present and excluded on ${adminBar} page(s).`);
 
-  // Sites where every audited URL is unavailable → likely deactivated.
-  const dead = q(`SELECT site_id, COUNT(*) n FROM pages WHERE run_id = ? AND site_id IS NOT NULL
+  // Sites with nothing that loads: at least one URL unavailable and none ok
+  // (a deactivated site's home page shows no title or error, so it times out).
+  const dead = q(`SELECT site_id, COUNT(*) n,
+                    SUM(CASE WHEN state IN ('page_unavailable','event_unavailable','site_deactivated') THEN 1 ELSE 0 END) unavailable,
+                    SUM(CASE WHEN state = 'timeout' THEN 1 ELSE 0 END) timeouts,
+                    MAX(CASE WHEN page_type = 'landing' THEN state END) home
+                  FROM pages WHERE run_id = ? AND site_id IS NOT NULL
                   GROUP BY site_id
-                  HAVING SUM(CASE WHEN state IN ('page_unavailable','event_unavailable','site_deactivated') THEN 1 ELSE 0 END) = COUNT(*)
+                  HAVING SUM(CASE WHEN state = 'ok' THEN 1 ELSE 0 END) = 0
+                     AND SUM(CASE WHEN state IN ('page_unavailable','event_unavailable','site_deactivated') THEN 1 ELSE 0 END) > 0
                   ORDER BY n DESC`, runId);
   if (dead.length) {
-    console.log('\nSites likely deactivated (every audited URL unavailable)');
-    for (const r of dead) console.log(`  ${r.site_id}  ${r.n} URL(s)`);
+    console.log('\nSites likely deactivated (no URL loads)');
+    for (const r of dead) console.log(`  ${r.site_id}  ${r.unavailable} unavailable, ${r.timeouts} timed out · home page: ${r.home || 'not audited'}`);
+  }
+  const homeTimeouts = q(`SELECT site_id FROM pages WHERE run_id = ? AND page_type = 'landing' AND state = 'timeout'
+                          AND site_id NOT IN (SELECT site_id FROM pages WHERE run_id = ? AND state = 'ok' AND site_id IS NOT NULL)`, runId, runId)
+    .filter((r) => !dead.some((d) => d.site_id === r.site_id));
+  if (homeTimeouts.length) {
+    console.log('\nSite home page timed out and no other page from the site was audited');
+    for (const r of homeTimeouts) console.log(`  ${r.site_id}`);
   }
 
   const failed = q("SELECT state, url, error_text FROM pages WHERE run_id = ? AND state IN ('timeout','network') ORDER BY state, url LIMIT 20", runId);
