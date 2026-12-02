@@ -95,6 +95,25 @@ CREATE TABLE IF NOT EXISTS content (
   export_created TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_content_site ON content(site_id);
+-- Snapshot of the Atlas site-membership export (src/import-sites.js).
+-- Holds staff names and emails: never committed.
+CREATE TABLE IF NOT EXISTS sites (
+  site_id TEXT PRIMARY KEY,
+  site_name TEXT,
+  category TEXT,
+  site_type TEXT,
+  broadcast_only TEXT,
+  featured TEXT,
+  imported_at TEXT,
+  export_created TEXT
+);
+CREATE TABLE IF NOT EXISTS site_people (
+  site_id TEXT NOT NULL,
+  role TEXT NOT NULL,      -- Owner | Manager | Content Manager
+  user_name TEXT,
+  email TEXT,
+  PRIMARY KEY (site_id, role, email)
+);
 `;
 
 function openDb(file) {

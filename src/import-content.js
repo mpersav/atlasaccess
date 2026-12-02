@@ -14,6 +14,7 @@ const { parseCsv } = require('./lib/csv');
 const { normalizeUrl } = require('./lib/urls');
 const { parseAtlasUrl } = require('./lib/pageType');
 const { openDb, latestRunId } = require('./lib/db');
+const { writeUrlList } = require('./lib/urllist');
 
 // Export column -> content table column. Matching ignores case and spacing.
 const COLUMNS = {
@@ -94,16 +95,7 @@ function main() {
   }
 
   const out = get('--write-urls', null);
-  if (out) {
-    const publishedOnly = argv.includes('--published-only');
-    const urls = all(`SELECT url FROM content ${publishedOnly ? "WHERE content_status = 'Published'" : ''} ORDER BY site_id, url`).map((r) => r.url);
-    const sites = all(`SELECT DISTINCT site_id FROM content WHERE site_id IS NOT NULL ${publishedOnly ? "AND content_status = 'Published'" : ''} ORDER BY site_id`);
-    const origin = urls.length ? new URL(urls[0]).origin : 'https://atlas.fcps.edu';
-    const landing = sites.map((r) => `${origin}/site/${r.site_id}/dashboard`);
-    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, [...landing, ...urls].join('\n') + '\n');
-    console.log(`\nWrote ${out}: ${landing.length} site home pages + ${urls.length} content URLs${publishedOnly ? ' (published only)' : ''}.`);
-  }
+  if (out) writeUrlList(store, out, { publishedOnly: argv.includes('--published-only') });
 }
 
 try { main(); } catch (e) { console.error(e.message); process.exit(1); }

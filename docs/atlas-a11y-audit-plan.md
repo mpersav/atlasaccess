@@ -212,7 +212,7 @@ Whether alt text is accurate · whether captions are accurate · whether reading
 
 The tool only *suggests* who fixes; admins decide. Default: heading levels and empty headings → Admin; informative-image alt text, link text, table structure, captions, header-image contrast → Site owner.
 
-**Site owners** will come from an Atlas admin export (Manage → Sites), joined on site ID. Details to settle: export format and column names.
+**Site people** come from the Atlas "Total sites distribution" export (Site code, Site name, Site category name, User name, Role = Owner / Manager / Content Manager, Site type, Email), joined on site ID by `src/import-sites.js`. **Page authors** come from the "Currently published" content export (`src/import-content.js`), which also supplies the URL list (all content incl. unpublished, plus every site home page) and Published/Unpublished status. Decided: notify authors and include site owners, managers and content managers; audit published and unpublished content in one run and split in reporting; audit photo albums.
 
 Reports stay on the FCPS network because they contain internal URLs and content.
 
@@ -237,4 +237,3 @@ Reports stay on the FCPS network because they contain internal URLs and content.
 - Whether the deactivated-site pop-up shows for all staff or only site admins (doesn't block the build; see the error-state rule).
 - How `visited-urls.txt` was generated, and whether Simpplr can export a page list with last-modified dates (needed for incremental runs).
 - Whether Atlas admins can raise template issues with Simpplr directly.
-- Site-owner admin export: what it contains and its column names (for the triage workbook).

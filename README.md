@@ -75,6 +75,21 @@ This adds `site_name`, `author`, `author_status`, `content_status` and `last_val
 next run. Add `--published-only` to leave out unpublished content. The export contains
 staff names: keep it in `data\` (git-ignored).
 
+## Site export (owners, managers)
+
+Save the Atlas site-membership export ("Total sites distribution" CSV) in `data\` and import it:
+
+```bash
+node src/import-sites.js data/sites-export.csv
+```
+
+This adds `site_name`, `site_category`, `site_owners`, `site_managers` and
+`site_content_managers` (as `Name <email>; ...`, ready to paste into Outlook) to
+`pages.csv` and `issues.csv`, and `npm run export` also writes `sites.csv`: one row per
+site with its home-page state, pages audited/loaded/not available, issue counts by
+label, a likely-deactivated flag and its people. Import both exports before
+`--write-urls` so the URL list includes home pages of sites that have no content yet.
+
 ## Page states
 
 | state | meaning | retried |

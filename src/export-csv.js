@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Exports a run to reports/<date>-run<N>/{pages,issues,headings}.csv
+// Exports a run to reports/<date>-run<N>/{pages,issues,headings,sites}.csv
 //   node src/export-csv.js [--db data/audit.sqlite] [--run N] [--out reports/...]
 //
 // LEGACY_* below must match the header rows of the first run's CSVs so old
@@ -10,6 +10,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, latestRunId } = require('./lib/db');
 
+// Site details and people (from src/import-sites.js; site name falls back to
+// the content export). People are "Name <email>; ..." so they paste into Outlook.
+const people = (site, role) =>
+  `(SELECT group_concat(COALESCE(sp.user_name, '') || ' <' || COALESCE(sp.email, '') || '>', '; ') FROM site_people sp WHERE sp.site_id = ${site} AND sp.role = '${role}')`;
+const siteCols = (site) => [
+  ['site_name', `COALESCE((SELECT s.site_name FROM sites s WHERE s.site_id = ${site}), (SELECT c2.site_name FROM content c2 WHERE c2.site_id = ${site} AND c2.site_name IS NOT NULL LIMIT 1))`],
+  ['site_category', `(SELECT s.category FROM sites s WHERE s.site_id = ${site})`],
+  ['site_owners', people(site, 'Owner')],
+  ['site_managers', people(site, 'Manager')],
+  ['site_content_managers', people(site, 'Content Manager')],
+];
+
 const PAGES = [
   // [csv column, sql expression]   — legacy columns first, then new ones
   ['url', 'p.url'], ['site_id', 'p.site_id'], ['title', 'p.page_title'], ['status', 'p.status'],
@@ -17,8 +29,8 @@ const PAGES = [
   ['error', 'p.error_text'],
   ['state', 'p.state'], ['page_type', 'p.page_type'], ['attempts', 'p.attempts'],
   ['hidden_heading_count', 'p.hidden_heading_count'], ['admin_bar', 'p.admin_bar'], ['seconds', 'p.seconds'], ['audited_at', 'p.audited_at'],
-  // From the content export (empty until src/import-content.js has run).
-  ['site_name', `(SELECT site_name FROM content c2 WHERE c2.site_id = p.site_id AND c2.site_name IS NOT NULL LIMIT 1)`], ['author', 'c.author'], ['author_status', 'c.author_status'],
+  // From the exports (empty until src/import-content.js / src/import-sites.js have run).
+  ...siteCols('p.site_id'), ['author', 'c.author'], ['author_status', 'c.author_status'],
   ['content_status', 'c.content_status'], ['last_validated', 'c.last_validated'],
 ];
 const ISSUES = [
@@ -27,12 +39,35 @@ const ISSUES = [
   ['region', 'i.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['rule_id', 'i.rule_id'],
   ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
   ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
-  ['site_name', `(SELECT site_name FROM content c2 WHERE c2.site_id = p.site_id AND c2.site_name IS NOT NULL LIMIT 1)`], ['author', 'c.author'], ['author_status', 'c.author_status'],
+  ...siteCols('p.site_id'), ['author', 'c.author'], ['author_status', 'c.author_status'],
 ];
 const HEADINGS = [
   ['url', 'h.url'], ['site_id', 'p.site_id'], ['position', 'h.seq'], ['level', 'h.level'], ['text', 'h.text'],
   ['region', 'h.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['widget_index', 'h.widget_index'], ['tag', 'h.tag'], ['hidden', 'h.hidden'],
 ];
+
+// One row per site: every site in the site export plus any other audited site.
+const SITES = [
+  ['site_id', 'ids.site_id'],
+  ...siteCols('ids.site_id').slice(0, 2),
+  ['site_type', '(SELECT s.site_type FROM sites s WHERE s.site_id = ids.site_id)'],
+  ['home_page', "(SELECT p.url FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.page_type = 'landing' LIMIT 1)"],
+  ['home_page_state', "(SELECT p.state FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.page_type = 'landing' LIMIT 1)"],
+  ['pages_audited', "(SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.page_type != 'landing')"],
+  ['pages_loaded', "(SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.page_type != 'landing' AND p.state = 'ok')"],
+  ['pages_not_available', "(SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.page_type != 'landing' AND p.state IN ('page_unavailable','event_unavailable','page_not_found','site_deactivated'))"],
+  ['pages_with_issues', "(SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.status = 'Review')"],
+  ['issues', "(SELECT COUNT(*) FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url WHERE i.run_id = __RUN__ AND p.site_id = ids.site_id)"],
+  ['wcag_failures', "(SELECT COUNT(*) FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url WHERE i.run_id = __RUN__ AND p.site_id = ids.site_id AND i.conformance = 'wcag_failure')"],
+  ['needs_review', "(SELECT COUNT(*) FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url WHERE i.run_id = __RUN__ AND p.site_id = ids.site_id AND i.conformance = 'needs_review')"],
+  ['best_practice', "(SELECT COUNT(*) FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url WHERE i.run_id = __RUN__ AND p.site_id = ids.site_id AND COALESCE(i.conformance, 'best_practice') = 'best_practice')"],
+  ['likely_deactivated', `CASE WHEN (SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.state = 'ok') = 0
+     AND (SELECT COUNT(*) FROM pages p WHERE p.run_id = __RUN__ AND p.site_id = ids.site_id AND p.state IN ('page_unavailable','event_unavailable','page_not_found','site_deactivated')) > 0
+     THEN 'yes' ELSE '' END`],
+  ...siteCols('ids.site_id').slice(2),
+];
+const SITES_FROM = `FROM (SELECT site_id FROM sites UNION SELECT DISTINCT site_id FROM pages WHERE run_id = __RUN__ AND site_id IS NOT NULL) ids
+  ORDER BY 2`;
 
 const esc = (v) => {
   if (v == null) return '';
@@ -41,8 +76,10 @@ const esc = (v) => {
 };
 
 function writeCsv(store, file, cols, from, runId) {
-  const sql = `SELECT ${cols.map(([n, e]) => `${e} AS "${n}"`).join(', ')} ${from}`;
-  const rows = store.prepare(sql).all(runId);
+  // __RUN__ is replaced by the (numeric) run id where a bound parameter can't reach.
+  const sql = `SELECT ${cols.map(([n, e]) => `${e} AS "${n}"`).join(', ')} ${from}`.replaceAll('__RUN__', String(Number(runId)));
+  const params = (from.match(/\?/g) || []).map(() => runId);
+  const rows = store.prepare(sql).all(...params);
   const out = ['﻿' + cols.map((c) => c[0]).join(',')]; // BOM so Excel reads UTF-8
   for (const r of rows) out.push(cols.map((c) => esc(r[c[0]])).join(','));
   fs.writeFileSync(file, out.join('\r\n') + '\r\n');
@@ -60,7 +97,8 @@ if (require.main === module) {
   const n1 = writeCsv(store, path.join(outDir, 'pages.csv'), PAGES, 'FROM pages p LEFT JOIN content c ON c.url = p.url WHERE p.run_id = ? ORDER BY p.site_id, p.url', runId);
   const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url LEFT JOIN content c ON c.url = p.url WHERE i.run_id = ? ORDER BY p.site_id, i.url, i.seq', runId);
   const n3 = writeCsv(store, path.join(outDir, 'headings.csv'), HEADINGS, 'FROM headings h JOIN pages p ON p.run_id = h.run_id AND p.url = h.url WHERE h.run_id = ? ORDER BY p.site_id, h.url, h.seq', runId);
-  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3})`);
+  const n4 = writeCsv(store, path.join(outDir, 'sites.csv'), SITES, SITES_FROM, runId);
+  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4})`);
 }
 
 module.exports = { writeCsv };

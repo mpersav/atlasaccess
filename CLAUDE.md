@@ -22,11 +22,12 @@ Plan: `docs/atlas-a11y-audit-plan.md` (read §1b before touching selectors or ch
   2.1 AA criterion; `best_practice` for structure advice (all heading-order checks,
   axe `best-practice` rules); `needs_review` when a person must decide. Never call
   a best-practice issue a WCAG failure in reports.
-- Never commit `auth-state.json`, `data/` contents or `reports/` (internal URLs and content).
+- Never commit `auth-state.json`, `data/` contents or `reports/` (internal URLs, content, staff names and emails).
 
 ## Commands
 - `npm run auth` — sign in with Edge, save `auth-state.json`
 - `npm run audit -- --urls data/urls.txt [--limit N] [--new-run]`
 - `npm run summary` / `npm run export`
 - `node src/import-content.js <export.csv> [--write-urls file] [--published-only]` — load the Atlas content export (site names, authors)
+- `node src/import-sites.js <sites-export.csv> [--write-urls file]` — load the site-membership export (owners, managers, emails)
 - `npm test` — smoke test against the mock Atlas server (bundled Chromium, no network)
