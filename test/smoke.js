@@ -89,6 +89,11 @@ function audit(args) {
     const nw = db.prepare("SELECT element, details FROM issues WHERE url = ? AND issue_type = 'NEW_WINDOW_NO_WARNING'").all(base + '/site/s6/page/p2');
     assert.deepEqual(nw.map((x) => x.element), ['Staff portal'], 'new tab: only the Atlas page link, not external apps or documents');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').fix_by, 'Site owner');
+    // Accordions: text in collapsed panels (hidden="until-found", closed <details>) is checked.
+    const acc = db.prepare("SELECT issue_type, element, heading_level FROM issues WHERE url = ? AND (element IN ('Read more','Learn more') OR (issue_type = 'EMPTY_HEADING' AND heading_level = 4))").all(base + '/site/s6/page/p2');
+    assert.ok(acc.some((x) => x.issue_type === 'EMPTY_HEADING'), 'empty heading inside a closed accordion found');
+    assert.ok(acc.some((x) => x.element === 'Read more'), 'link inside hidden=until-found panel checked');
+    assert.ok(acc.some((x) => x.element === 'Learn more'), 'link inside closed <details> checked');
     assert.equal(p2.find((i) => i.issue_type === 'TABLE_NO_HEADERS').conformance, 'needs_review');
     assert.ok(!types.has('AXE_HEADING_ORDER') && !types.has('AXE_REGION'), 'heading/landmark rules left to custom checks');
     const pf = db.prepare('SELECT finding_type FROM platform_findings WHERE url = ?').all(base + '/site/s6/page/p2').map((r) => r.finding_type);

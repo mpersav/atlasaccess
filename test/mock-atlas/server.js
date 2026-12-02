@@ -90,6 +90,9 @@ ${body(`
   <h2>⭐ Favorites</h2>
   <p>To submit, click the green button below.</p>
   <iframe src="https://www.youtube.com/embed/abc" title="undefined"></iframe>
+  <div data-type="details"><button type="button"></button><div><summary class="detail-title"><h3>Homebound forms</h3></summary>
+    <div data-type="detailsContent" hidden="until-found"><h4></h4><p><a href="/acc1">Read more</a></p></div></div></div>
+  <details><summary>Closed native accordion</summary><p><a href="/acc2">Learn more</a></p></details>
 `)}
 ${related}`;
 

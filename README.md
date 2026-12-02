@@ -113,6 +113,8 @@ label, a likely-deactivated flag and its people. Import both exports before
 
 ## What is checked (author content only)
 
+Accordions are opened before the checks run, so headings, links, images and tables inside collapsed sections are checked too. This happens only in the audit browser; nothing on Atlas changes.
+
 - **Headings:** outline order, extra/missing H1, empty and vague titles, headings that outrank a widget title.
 - **Images:** missing alt text (WCAG failure); blank alt on images that look informative, poor
   alt text (file names, "image of…", generic words, very long), the same alt on different images,

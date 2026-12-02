@@ -19,6 +19,7 @@ const { loadAndClassify, AuthExpiredError } = require('./lib/pageState');
 const { runHeadingCheck } = require('./checks/headings');
 const { runContentChecks } = require('./checks/content');
 const { runAxe } = require('./checks/axe');
+const { expandCollapsed } = require('./lib/expand');
 const db = require('./lib/db');
 const { printSummary } = require('./summary');
 
@@ -153,6 +154,7 @@ async function main() {
       try {
         res = await loadAndClassify(page, task.url, { readyTimeout: args.readyTimeout, pageType });
         if (res.state === 'ok') {
+          await expandCollapsed(page); // check text inside closed accordions too
           const h = await runHeadingCheck(page, pageType);
           res = { ...res, ...h, platform: [], documents: [], docTitle: await page.title().catch(() => null) };
           if (args.checks === 'all') {
