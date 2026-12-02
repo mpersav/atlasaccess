@@ -69,7 +69,7 @@ function audit(args) {
     assert.equal(p1.h1_count, 2);
     assert.deepEqual(issues('/site/s1/page/p1').map((i) => i.issue_type), ['SKIPPED_LEVEL', 'EMPTY_HEADING', 'SKIPPED_LEVEL', 'MULTIPLE_H1']);
     assert.match(issues('/site/s1/page/p1')[0].details, /page title \(H1\) → H3/);
-    assert.equal(p1.status, 'Review');
+    assert.equal(p1.status, 'Advice', 'best-practice issues only');
 
     assert.equal(page('/site/s1/album/a1').page_type, 'album');
 
@@ -83,6 +83,9 @@ function audit(args) {
     assert.equal(p2.filter((i) => i.issue_type === 'ALT_TEXT_QUALITY').length, 2, 'file-name alt and "image of" alt');
     assert.ok(!p2.some((i) => /related|Related content/i.test(String(i.selector) + String(i.snippet))), 'related content never reported');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').conformance, 'wcag_failure');
+    assert.equal(p2.filter((i) => i.issue_type === 'URL_AS_LINK_TEXT').length, 1, 'per-link advice merged per page');
+    assert.match(db.prepare("SELECT details FROM issues WHERE url = ? AND issue_type = 'URL_AS_LINK_TEXT'").get(base + '/site/s6/page/p2').details, /^3 links use/);
+    assert.equal(page('/site/s6/page/p2').status, 'Fail');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').fix_by, 'Site owner');
     assert.equal(p2.find((i) => i.issue_type === 'TABLE_NO_HEADERS').conformance, 'needs_review');
     assert.ok(!types.has('AXE_HEADING_ORDER') && !types.has('AXE_REGION'), 'heading/landmark rules left to custom checks');

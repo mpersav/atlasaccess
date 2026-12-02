@@ -134,6 +134,11 @@ label, a likely-deactivated flag and its people. Import both exports before
 
 Use `--checks headings` for a faster headings-only run.
 
+Page `status`: **Fail** (at least one WCAG failure) · **Review** (a person must decide) ·
+**Advice** (best-practice suggestions only) · **Pass** (nothing found) · **Not audited**.
+Per-link advice (web addresses as link text, new-tab links, unlabeled document links) is
+merged into one issue per page.
+
 ## Heading issues (author regions only)
 
 All heading issues are **best practice**, not WCAG failures: WCAG doesn't require

@@ -321,6 +321,23 @@ function evaluateContent(f, pageType) {
     }
   }
 
+  // Per-link advice is merged into one issue per page and type: a page with
+  // 100 raw web addresses needs one fix instruction, not 100 rows.
+  const MERGE = {
+    URL_AS_LINK_TEXT: (n) => `${n} link${n > 1 ? 's use' : ' uses'} a web address as link text, which screen readers read out character by character. Use short descriptions instead`,
+    NEW_WINDOW_NO_WARNING: (n) => `${n} link${n > 1 ? 's open' : ' opens'} in a new tab without saying so`,
+    DOCUMENT_LINK_UNLABELED: (n) => `${n} link${n > 1 ? 's open' : ' opens'} a document (PDF, Word…) but the link text doesn't say so. Add the file type, e.g. "Benefits guide (PDF)"`,
+  };
+  for (const [type, text] of Object.entries(MERGE)) {
+    const group = issues.filter((x) => x.issueType === type);
+    if (group.length < 2) continue;
+    const first = group[0];
+    const merged = { ...first, details: text(group.length),
+      element: group.slice(0, 3).map((x) => x.element).filter(Boolean).join(' | ') + (group.length > 3 ? ` | … (${group.length - 3} more)` : '') };
+    for (let i = issues.length - 1; i >= 0; i--) if (issues[i].issueType === type) issues.splice(i, 1);
+    issues.push(merged);
+  }
+
   // Fake headings, fake lists, ALL CAPS, underline
   const BULLET = /^\s*(•|·|▪|●|○|◦|-|–|\*|>|\d{1,2}[.)]|[a-z][.)])\s+\S/;
   let listRun = [];

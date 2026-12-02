@@ -21,12 +21,12 @@ function printSummary(store, runId) {
 
   // Split by Published/Unpublished when the content export has been imported.
   const byStatus = q(`SELECT COALESCE(c.content_status, CASE WHEN p.page_type = 'landing' THEN 'Site home page' ELSE 'Not in export' END) s,
-                        SUM(p.state = 'ok') ok, SUM(p.state != 'ok') not_ok, SUM(p.status = 'Review') review, COUNT(*) n
+                        SUM(p.state = 'ok') ok, SUM(p.state != 'ok') not_ok, SUM(p.status = 'Fail') fail, SUM(p.status = 'Review') review, COUNT(*) n
                       FROM pages p LEFT JOIN content c ON c.url = p.url WHERE p.run_id = ? GROUP BY s ORDER BY n DESC`, runId);
   if (byStatus.some((r) => r.s === 'Published' || r.s === 'Unpublished')) {
     console.log('\nBy content status (from the content export)');
-    console.log(`  ${''.padEnd(18)} ${'pages'.padStart(6)} ${'loaded'.padStart(7)} ${'not loaded'.padStart(11)} ${'with issues'.padStart(12)}`);
-    for (const r of byStatus) console.log(`  ${r.s.padEnd(18)} ${String(r.n).padStart(6)} ${String(r.ok).padStart(7)} ${String(r.not_ok).padStart(11)} ${String(r.review).padStart(12)}`);
+    console.log(`  ${''.padEnd(18)} ${'pages'.padStart(6)} ${'loaded'.padStart(7)} ${'not loaded'.padStart(11)} ${'Fail'.padStart(6)} ${'Review'.padStart(7)}`);
+    for (const r of byStatus) console.log(`  ${r.s.padEnd(18)} ${String(r.n).padStart(6)} ${String(r.ok).padStart(7)} ${String(r.not_ok).padStart(11)} ${String(r.fail).padStart(6)} ${String(r.review).padStart(7)}`);
   }
 
   const secs = q('SELECT state, seconds FROM pages WHERE run_id = ? AND seconds IS NOT NULL', runId);

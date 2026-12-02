@@ -191,7 +191,11 @@ async function main() {
         url: task.url, site_id: siteId, content_id: contentId,
         page_type: ok && pageType === 'other' ? res.detectedType : pageType,
         state: res.state,
-        status: ok ? (issues.length ? 'Review' : 'Pass') : 'Not audited',
+        // Fail = a WCAG failure; Review = a person must decide; Advice = best practice only.
+        status: !ok ? 'Not audited'
+          : issues.some((x) => x.conformance === 'wcag_failure') ? 'Fail'
+          : issues.some((x) => x.conformance === 'needs_review') ? 'Review'
+          : issues.length ? 'Advice' : 'Pass',
         attempts: task.attempts, http_status: res.httpStatus ?? null, final_url: res.finalUrl ?? null,
         doc_title: res.docTitle ?? null, page_title: ok ? res.headings.find((x) => x.region === 'title' || x.region === 'site_title')?.text ?? null : null,
         h1_count: ok ? res.h1Count : null, heading_count: ok ? res.headingCount : null,
