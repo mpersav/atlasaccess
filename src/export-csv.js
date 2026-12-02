@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, latestRunId } = require('./lib/db');
-const { howToFix, fixBy, issueId, ISSUE_LABEL } = require('./lib/fixes');
+const { howToFix, issueId, ISSUE_LABEL } = require('./lib/fixes');
 
 // Site details and people (from src/import-sites.js; site name falls back to
 // the content export). People are "Name <email>; ..." so they paste into Outlook.
@@ -39,28 +39,30 @@ const ISSUES = [
   ...siteCols('p.site_id').slice(0, 1),
   ['page_title', 'p.page_title'], ['url', 'i.url'], ['page_type', 'p.page_type'], ['content_status', 'c.content_status'],
   ['issue_type', 'i.issue_type'],
-  ['what_is_wrong', 'i.details'],
+  ['what_is_wrong', 'i.details'], ['suggested_fix_by', "COALESCE(i.fix_by, 'Admin')"],
   ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
   ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
-  ['severity', 'i.severity'], ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['region', 'i.region'],
+  ['severity', 'i.severity'], ['check_area', "COALESCE(i.check_area, 'headings')"],
+  ['element', "COALESCE(i.element, i.heading_text)"], ['image_src', 'i.image_src'], ['snippet', 'i.snippet'],
+  ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['region', 'i.region'], ['selector', 'i.selector'],
   ['author', 'c.author'], ['author_status', 'c.author_status'],
   ...siteCols('p.site_id').slice(1),
   ['site_id', 'p.site_id'], ['rule_id', 'i.rule_id'], ['state', 'p.state'],
 ];
 // Computed per row (see src/lib/fixes.js) and inserted after these columns.
 const ISSUE_EXTRAS = {
-  after: { issue_type: ['issue'], what_is_wrong: ['how_to_fix', 'suggested_fix_by'] },
+  after: { issue_type: ['issue'], what_is_wrong: ['how_to_fix'] },
   first: ['issue_id'],
   last: ['decision', 'status', 'notes'], // filled in by admins
 };
 function issueExtras(row, seen) {
-  const r = { ...row, details: row.what_is_wrong };
+  const r = { ...row, details: row.what_is_wrong, element: row.selector == null ? null : row.element };
   const k = [r.url, r.issue_type, r.region, r.heading_level, r.heading_text].join('|');
   const occ = (seen.get(k) || 0) + 1;
   seen.set(k, occ);
   return {
     issue_id: issueId(r, occ), issue: ISSUE_LABEL[r.issue_type] || r.issue_type,
-    how_to_fix: howToFix(r), suggested_fix_by: fixBy(r), decision: '', status: '', notes: '',
+    how_to_fix: howToFix(r), decision: '', status: '', notes: '',
   };
 }
 const HEADINGS = [
@@ -90,6 +92,19 @@ const SITES = [
 ];
 const SITES_FROM = `FROM (SELECT site_id FROM sites UNION SELECT DISTINCT site_id FROM pages WHERE run_id = __RUN__ AND site_id IS NOT NULL) ids
   ORDER BY 2`;
+
+// Simpplr template problems: one row per type, with how many pages and examples.
+const PLATFORM = [
+  ['finding', 'f.finding_type'], ['pages', 'COUNT(DISTINCT f.url)'], ['details', 'MIN(f.details)'],
+  ['example_pages', "(SELECT group_concat(u, ' ') FROM (SELECT DISTINCT f2.url u FROM platform_findings f2 WHERE f2.run_id = f.run_id AND f2.finding_type = f.finding_type LIMIT 5))"],
+  ['example_snippet', 'MIN(f.snippet)'],
+];
+// Links to documents found in author content (for a later document audit).
+const DOCUMENTS = [
+  ...siteCols('p.site_id').slice(0, 1), ['page_title', 'p.page_title'], ['page_url', 'd.url'], ['content_status', 'c.content_status'],
+  ['file_type', 'd.file_type'], ['link_text', 'd.link_text'], ['document_url', 'd.href'],
+  ['author', 'c.author'], ...siteCols('p.site_id').slice(2, 3),
+];
 
 const esc = (v) => {
   if (v == null) return '';
@@ -127,7 +142,11 @@ if (require.main === module) {
     { spec: ISSUE_EXTRAS, fn: issueExtras });
   const n3 = writeCsv(store, path.join(outDir, 'headings.csv'), HEADINGS, 'FROM headings h JOIN pages p ON p.run_id = h.run_id AND p.url = h.url WHERE h.run_id = ? ORDER BY p.site_id, h.url, h.seq', runId);
   const n4 = writeCsv(store, path.join(outDir, 'sites.csv'), SITES, SITES_FROM, runId);
-  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4})`);
+  const n5 = writeCsv(store, path.join(outDir, 'platform.csv'), PLATFORM,
+    'FROM platform_findings f JOIN pages p ON p.run_id = f.run_id AND p.url = f.url WHERE f.run_id = ? GROUP BY f.finding_type ORDER BY 2 DESC', runId);
+  const n6 = writeCsv(store, path.join(outDir, 'documents.csv'), DOCUMENTS,
+    'FROM documents d JOIN pages p ON p.run_id = d.run_id AND p.url = d.url LEFT JOIN content c ON c.url = p.url WHERE d.run_id = ? ORDER BY 1, d.url, d.seq', runId);
+  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4}), platform.csv (${n5}), documents.csv (${n6})`);
 }
 
 module.exports = { writeCsv };

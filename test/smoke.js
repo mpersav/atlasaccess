@@ -35,7 +35,7 @@ function audit(args) {
   const server = await start();
   const base = `http://127.0.0.1:${server.address().port}`;
   const urls = ['/site/s1/page/p1', '/site/s1/event/e1', '/site/s1/dashboard', '/site/s2/page/gone',
-    '/site/s2/event/gone', '/site/s3/page/x', '/site/s1/page/slow', '/site/s1/page/flaky', '/site/s4/dashboard', '/site/s5/dashboard', '/site/s1/page/mentions', '/site/s1/album/a1',
+    '/site/s2/event/gone', '/site/s3/page/x', '/site/s1/page/slow', '/site/s1/page/flaky', '/site/s4/dashboard', '/site/s5/dashboard', '/site/s1/page/mentions', '/site/s1/album/a1', '/site/s6/page/p2',
     '/site/s1/page/p1/', '/site/s1', '/site/s1/landing-page/dashboard/', '/site/s1/file/abc', '/docs/handbook.pdf', '# comment', ''].map((u) => (u.startsWith('/') ? base + u : u));
   fs.writeFileSync(path.join(TMP, 'urls.txt'), urls.join('\n'));
   fs.writeFileSync(path.join(TMP, 'expired.txt'), `${base}/site/s1/page/expired\n`);
@@ -46,16 +46,17 @@ function audit(args) {
     assert.equal(r.status, 0, r.stderr || r.stdout);
     const db = new DatabaseSync(path.join(TMP, 'audit.sqlite'));
     const page = (p) => db.prepare('SELECT * FROM pages WHERE url = ?').get(base + p);
-    const issues = (p) => db.prepare('SELECT issue_type, region, heading_level, details FROM issues WHERE url = ? ORDER BY seq').all(base + p);
+    // Heading issues only (Phase 2 checks are asserted separately).
+    const issues = (p) => db.prepare("SELECT issue_type, region, heading_level, details FROM issues WHERE url = ? AND check_area = 'headings' ORDER BY seq").all(base + p);
     const count = db.prepare('SELECT COUNT(*) n FROM pages').get().n;
-    assert.equal(count, 12, 'dedupe + skip rules (incl. 3 landing-page forms): 12 unique page URLs');
+    assert.equal(count, 13, 'dedupe + skip rules (incl. 3 landing-page forms): 13 unique page URLs');
 
     const states = Object.fromEntries(db.prepare('SELECT url, state FROM pages').all().map((x) => [x.url.replace(base, ''), x.state]));
     assert.deepEqual(states, {
       '/site/s1/page/p1': 'ok', '/site/s1/event/e1': 'ok', '/site/s1/dashboard': 'ok',
       '/site/s2/page/gone': 'page_unavailable', '/site/s2/event/gone': 'event_unavailable',
       '/site/s3/page/x': 'site_deactivated', '/site/s1/page/slow': 'timeout', '/site/s1/page/flaky': 'ok',
-      '/site/s4/dashboard': 'site_deactivated', '/site/s5/dashboard': 'page_not_found', '/site/s1/page/mentions': 'ok', '/site/s1/album/a1': 'ok',
+      '/site/s4/dashboard': 'site_deactivated', '/site/s5/dashboard': 'page_not_found', '/site/s1/page/mentions': 'ok', '/site/s1/album/a1': 'ok', '/site/s6/page/p2': 'ok',
     });
     assert.equal(page('/site/s1/page/flaky').attempts, 2, 'network drop retried');
     assert.equal(page('/site/s1/page/slow').attempts, 2);
@@ -72,11 +73,30 @@ function audit(args) {
 
     assert.equal(page('/site/s1/album/a1').page_type, 'album');
 
+    // Phase 2: one of each content problem; template parts ignored.
+    const p2 = db.prepare('SELECT issue_type, conformance, fix_by, check_area, selector, snippet FROM issues WHERE url = ?').all(base + '/site/s6/page/p2');
+    const types = new Set(p2.map((i) => i.issue_type));
+    for (const t of ['AXE_IMAGE_ALT', 'AXE_LINK_NAME', 'AXE_COLOR_CONTRAST', 'IMAGE_MAYBE_INFORMATIVE', 'ALT_TEXT_QUALITY',
+      'TABLE_NO_HEADERS', 'LAYOUT_TABLE', 'TABLE_NO_CAPTION', 'VAGUE_LINK_TEXT', 'URL_AS_LINK_TEXT', 'DOCUMENT_LINK_UNLABELED',
+      'NEW_WINDOW_NO_WARNING', 'SAME_TEXT_DIFFERENT_LINKS', 'FAKE_HEADING', 'FAKE_LIST', 'EMOJI_START', 'SENSORY_INSTRUCTION',
+      'EMBED_TITLE_MEANINGLESS', 'VIDEO_CHECK_CAPTIONS']) assert.ok(types.has(t), `phase 2 check found ${t}`);
+    assert.equal(p2.filter((i) => i.issue_type === 'ALT_TEXT_QUALITY').length, 2, 'file-name alt and "image of" alt');
+    assert.ok(!p2.some((i) => /related|Related content/i.test(String(i.selector) + String(i.snippet))), 'related content never reported');
+    assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').conformance, 'wcag_failure');
+    assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').fix_by, 'Site owner');
+    assert.equal(p2.find((i) => i.issue_type === 'TABLE_NO_HEADERS').conformance, 'needs_review');
+    assert.ok(!types.has('AXE_HEADING_ORDER') && !types.has('AXE_REGION'), 'heading/landmark rules left to custom checks');
+    const pf = db.prepare('SELECT finding_type FROM platform_findings WHERE url = ?').all(base + '/site/s6/page/p2').map((r) => r.finding_type);
+    assert.deepEqual(pf, ['COVER_IMAGE_NO_ALT_ATTRIBUTE']);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM documents WHERE url = ?').get(base + '/site/s6/page/p2').n, 1);
+    // Clean pages stay clean: the event has no Phase 2 issues either.
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND check_area != 'headings' AND issue_type != 'NEW_WINDOW_NO_WARNING'").get(base + '/site/s1/event/e1').n, 0);
+
     // Event: template "Event" H1 and sidebar "Location"/"Author" H3s are excluded → clean.
     const e1 = page('/site/s1/event/e1');
     assert.equal(e1.page_type, 'event');
-    assert.equal(e1.issue_count, 0);
-    assert.equal(e1.status, 'Pass');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND check_area = 'headings'").get(base + '/site/s1/event/e1').n, 0);
+    assert.equal(page('/site/s1/album/a1').status, 'Pass');
 
     // Landing: all 4 widgets loaded (stability wait), list widget excluded.
     const d = page('/site/s1/dashboard');
@@ -86,12 +106,14 @@ function audit(args) {
       ['HEADING_OUTRANKS_WIDGET', 'SKIPPED_LEVEL', 'EMPTY_HEADING', 'HEADING_OUTRANKS_WIDGET', 'HEADING_OUTRANKS_WIDGET']);
     assert.match(issues('/site/s1/dashboard')[4].details, /outranks its widget title \(H3\)/, 'untitled rich text inherits the container title');
     assert.equal(db.prepare("SELECT COUNT(*) n FROM headings WHERE text = 'Help'").get().n, 1, 'container title recorded once');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND issue_type = 'EMBED_TITLE_MEANINGLESS'").get(base + '/site/s1/dashboard').n, 1, 'widget iframe title="undefined"');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND snippet LIKE '%Jane Doe%'").get(base + '/site/s1/dashboard').n, 0, 'people list widget not audited');
     assert.equal(db.prepare("SELECT COUNT(*) n FROM headings WHERE text = 'Health Plans'").get().n, 1, 'nested widget heading counted once');
 
     // Run 2: resume with a higher attempt cap → only the timeout page is retried.
     r = await audit(['--urls', path.join(TMP, 'urls.txt'), '--max-attempts', '3']);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /resumed\) — 12 URLs in list.*; 1 to audit/);
+    assert.match(r.stdout, /resumed\) — 13 URLs in list.*; 1 to audit/);
     assert.equal(page('/site/s1/page/slow').attempts, 3);
 
     // Run 3: SSO redirect → stops, records nothing.

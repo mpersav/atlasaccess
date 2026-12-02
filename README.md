@@ -111,6 +111,29 @@ label, a likely-deactivated flag and its people. Import both exports before
 
 `auth_expired` is never stored; the run pauses instead.
 
+## What is checked (author content only)
+
+- **Headings:** outline order, extra/missing H1, empty and vague titles, headings that outrank a widget title.
+- **Images:** missing alt text (WCAG failure); blank alt on images that look informative, poor
+  alt text (file names, "image of…", generic words, very long), the same alt on different images,
+  images that may contain text (needs review).
+- **Tables:** data tables without a header row, layout tables, complex headers (needs review);
+  broken header markup (WCAG failure); missing caption (best practice).
+- **Links:** links with no text (WCAG failure); unclear text, web addresses as text, same text to
+  different places (needs review); document links without file type, new tab without warning
+  (best practice). Every document link is listed in `documents.csv`.
+- **Color:** text contrast, including table headers and editor colors (WCAG failure); text on
+  images (needs review).
+- **Structure:** bold lines used as headings, typed bullets instead of lists, instructions that
+  rely on color/position (needs review); ALL CAPS, underlined non-links, emoji at the start,
+  very long headings (best practice).
+- **Embeds and media:** meaningless embed titles such as `"undefined"` (WCAG failure); video and
+  form inventory for manual caption/label checks (needs review).
+- **Platform (Simpplr template):** e.g. cover/header images rendered with no alt attribute, listed
+  once in `platform.csv`, never per page.
+
+Use `--checks headings` for a faster headings-only run.
+
 ## Heading issues (author regions only)
 
 All heading issues are **best practice**, not WCAG failures: WCAG doesn't require

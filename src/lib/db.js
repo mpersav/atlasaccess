@@ -69,6 +69,27 @@ CREATE TABLE IF NOT EXISTS issues (
   PRIMARY KEY (run_id, url, seq)
 );
 CREATE INDEX IF NOT EXISTS idx_pages_state ON pages(run_id, state);
+-- Problems in Simpplr's template (not fixable by authors), e.g. a cover image
+-- rendered with no alt attribute. Reported once per type, never per page.
+CREATE TABLE IF NOT EXISTS platform_findings (
+  run_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  finding_type TEXT,
+  details TEXT,
+  snippet TEXT,
+  PRIMARY KEY (run_id, url, seq)
+);
+-- Links from author content to documents (PDF, Word, ...), for a later document audit.
+CREATE TABLE IF NOT EXISTS documents (
+  run_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  href TEXT,
+  link_text TEXT,
+  file_type TEXT,
+  PRIMARY KEY (run_id, url, seq)
+);
 -- Snapshot of the Atlas content export (src/import-content.js). Holds staff
 -- names: the database stays in data/, never committed.
 CREATE TABLE IF NOT EXISTS content (
@@ -123,7 +144,9 @@ function openDb(file) {
   db.exec(SCHEMA);
   // Databases created before the conformance column existed.
   const cols = db.prepare('PRAGMA table_info(issues)').all().map((c) => c.name);
-  if (!cols.includes('conformance')) db.exec('ALTER TABLE issues ADD COLUMN conformance TEXT');
+  // Columns added after the first release: add them to older databases.
+  const ADDED = { conformance: 'TEXT', element: 'TEXT', selector: 'TEXT', snippet: 'TEXT', image_src: 'TEXT', fix_by: 'TEXT', check_area: 'TEXT' };
+  for (const [c, t] of Object.entries(ADDED)) if (!cols.includes(c)) db.exec(`ALTER TABLE issues ADD COLUMN ${c} ${t}`);
   return db;
 }
 
@@ -165,10 +188,19 @@ function savePage(db, runId, p) {
     (p.headings || []).forEach((h, i) =>
       hs.run(runId, p.url, i + 1, h.region, h.widgetIndex ?? null, h.level, h.text, h.tag, h.hidden ? 1 : 0));
     const is = db.prepare(`INSERT INTO issues (run_id, url, seq, issue_type, rule_id, severity, wcag, conformance,
-      region, heading_level, heading_text, details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+      region, heading_level, heading_text, details, element, selector, snippet, image_src, fix_by, check_area)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const clip = (v, n) => (v == null ? null : String(v).slice(0, n));
     (p.issues || []).forEach((x, i) =>
       is.run(runId, p.url, i + 1, x.issueType, x.ruleId, x.severity, x.wcag, x.conformance ?? null, x.region,
-        x.headingLevel ?? null, x.headingText ?? null, x.details ?? null));
+        x.headingLevel ?? null, x.headingText ?? null, x.details ?? null, clip(x.element, 300), clip(x.selector, 500),
+        clip(x.snippet, 500), clip(x.imageSrc, 1000), x.fixBy ?? null, x.area ?? 'headings'));
+    db.prepare('DELETE FROM platform_findings WHERE run_id = ? AND url = ?').run(runId, p.url);
+    const pf = db.prepare('INSERT INTO platform_findings VALUES (?,?,?,?,?,?)');
+    (p.platform || []).forEach((x, i) => pf.run(runId, p.url, i + 1, x.type, x.details ?? null, clip(x.snippet, 500)));
+    db.prepare('DELETE FROM documents WHERE run_id = ? AND url = ?').run(runId, p.url);
+    const ds = db.prepare('INSERT INTO documents VALUES (?,?,?,?,?,?)');
+    (p.documents || []).forEach((x, i) => ds.run(runId, p.url, i + 1, clip(x.href, 1000), clip(x.text, 300), x.fileType));
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

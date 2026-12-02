@@ -46,17 +46,31 @@ function printSummary(store, runId) {
   const status = q('SELECT status, COUNT(*) n FROM pages WHERE run_id = ? GROUP BY status ORDER BY n DESC', runId);
   console.log('\nStatus  ' + status.map((r) => `${r.status}: ${r.n}`).join(' · '));
 
-  const LABEL = { wcag_failure: 'WCAG failures', best_practice: 'Best practice', needs_review: 'Needs review' };
-  const issues = q(`SELECT COALESCE(conformance, 'best_practice') conf, issue_type, region, COUNT(*) n, COUNT(DISTINCT url) pages
-                    FROM issues WHERE run_id = ? GROUP BY conf, issue_type, region
-                    ORDER BY CASE conf WHEN 'wcag_failure' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END, n DESC`, runId);
+  const LABEL = { wcag_failure: 'WCAG failures', needs_review: 'Needs review', best_practice: 'Best practice' };
+  const issues = q(`SELECT COALESCE(conformance, 'best_practice') conf, COALESCE(check_area, 'headings') area, issue_type,
+                      COUNT(*) n, COUNT(DISTINCT url) pages, SUM(fix_by = 'Site owner') owner
+                    FROM issues WHERE run_id = ? GROUP BY conf, area, issue_type
+                    ORDER BY CASE conf WHEN 'wcag_failure' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END, area, n DESC`, runId);
   if (issues.length) {
-    console.log('\nIssues (author regions only)');
+    console.log('\nIssues (author regions only)                    issues    pages');
     let last = null;
     for (const r of issues) {
       if (r.conf !== last) { console.log(`  ${LABEL[r.conf] || r.conf}`); last = r.conf; }
-      console.log(`    ${r.issue_type.padEnd(24)} ${String(r.region).padEnd(12)} ${String(r.n).padStart(6)} on ${r.pages} page(s)`);
+      console.log(`    ${r.area.padEnd(10)} ${r.issue_type.padEnd(32)} ${String(r.n).padStart(6)} ${String(r.pages).padStart(8)}${r.owner ? '  (site owner)' : ''}`);
     }
+    const tot = one(`SELECT SUM(fix_by = 'Site owner') owner, SUM(COALESCE(fix_by, 'Admin') = 'Admin') admin FROM issues WHERE run_id = ?`, runId);
+    console.log(`  Suggested fix by: Admin ${tot.admin || 0} · Site owner ${tot.owner || 0}`);
+  }
+
+  const plat = q('SELECT finding_type, COUNT(DISTINCT url) pages FROM platform_findings WHERE run_id = ? GROUP BY finding_type ORDER BY pages DESC', runId);
+  if (plat.length) {
+    console.log('\nPlatform findings (Simpplr template, reported once each)');
+    for (const r of plat) console.log(`  ${r.finding_type.padEnd(40)} on ${r.pages} page(s)`);
+  }
+  const docs = one('SELECT COUNT(*) n, COUNT(DISTINCT url) pages FROM documents WHERE run_id = ?', runId);
+  if (docs.n) {
+    const types = q('SELECT file_type, COUNT(*) n FROM documents WHERE run_id = ? GROUP BY file_type ORDER BY n DESC', runId).map((r) => `${r.file_type} ${r.n}`).join(' · ');
+    console.log(`\nDocument links: ${docs.n} on ${docs.pages} page(s) (${types})`);
   }
 
   const adminBar = one("SELECT SUM(admin_bar) n FROM pages WHERE run_id = ? AND state = 'ok'", runId).n || 0;

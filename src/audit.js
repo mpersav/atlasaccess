@@ -7,7 +7,7 @@
 //                     [--db data/audit.sqlite] [--auth auth-state.json]
 //                     [--channel msedge|chromium] [--new-run] [--headed]
 //                     [--ready-timeout 20000] [--max-attempts 3]
-//                     [--on-auth-expired prompt|exit]
+//                     [--on-auth-expired prompt|exit] [--checks all|headings]
 const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
@@ -17,6 +17,8 @@ const { readUrlList } = require('./lib/urls');
 const { parseAtlasUrl } = require('./lib/pageType');
 const { loadAndClassify, AuthExpiredError } = require('./lib/pageState');
 const { runHeadingCheck } = require('./checks/headings');
+const { runContentChecks } = require('./checks/content');
+const { runAxe } = require('./checks/axe');
 const db = require('./lib/db');
 const { printSummary } = require('./summary');
 
@@ -31,6 +33,7 @@ function parseArgs(argv) {
     concurrency: 6, limit: 0, channel: 'msedge', newRun: false, headed: false,
     readyTimeout: 20000, maxAttempts: 3, onAuthExpired: process.stdin.isTTY ? 'prompt' : 'exit',
     executablePath: process.env.ATLAS_BROWSER_PATH || null,
+    checks: 'all', // all | headings
   };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
@@ -47,6 +50,7 @@ function parseArgs(argv) {
       case '--ready-timeout': a.readyTimeout = Number(v()); break;
       case '--max-attempts': a.maxAttempts = Number(v()); break;
       case '--on-auth-expired': a.onAuthExpired = v(); break;
+      case '--checks': a.checks = v(); break;
       case '-h': case '--help':
         console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 11).join('\n').replace(/^\/\/ ?/gm, ''));
         process.exit(0);
@@ -95,7 +99,7 @@ async function main() {
   const ctx = { context: null, gen: 0 };
   async function newContext() {
     if (ctx.context) await ctx.context.close().catch(() => {});
-    ctx.context = await browser.newContext({ storageState: args.auth, viewport: { width: 1366, height: 900 } });
+    ctx.context = await browser.newContext({ storageState: args.auth, viewport: { width: 1366, height: 900 }, bypassCSP: true });
     await ctx.context.route('**/*', (route) => {
       const req = route.request();
       if (BLOCKED_TYPES.has(req.resourceType()) || ANALYTICS.test(req.url())) return route.abort('blockedbyclient');
@@ -150,7 +154,19 @@ async function main() {
         res = await loadAndClassify(page, task.url, { readyTimeout: args.readyTimeout, pageType });
         if (res.state === 'ok') {
           const h = await runHeadingCheck(page, pageType);
-          res = { ...res, ...h, docTitle: await page.title().catch(() => null) };
+          res = { ...res, ...h, platform: [], documents: [], docTitle: await page.title().catch(() => null) };
+          if (args.checks === 'all') {
+            // A failing check must not lose the page: note it and keep the rest.
+            try {
+              const c = await runContentChecks(page, pageType);
+              res.issues = res.issues.concat(c.issues);
+              res.platform = c.platform;
+              res.documents = c.documents;
+            } catch (e) { res.platform.push({ type: 'CHECK_ERROR', details: `content checks: ${String(e.message).split('\n')[0]}` }); }
+            try {
+              res.issues = res.issues.concat(await runAxe(page));
+            } catch (e) { res.platform.push({ type: 'CHECK_ERROR', details: `axe: ${String(e.message).split('\n')[0]}` }); }
+          }
         }
       } catch (e) {
         await page.close().catch(() => {});
@@ -183,6 +199,7 @@ async function main() {
         admin_bar: ok ? (res.adminBar ? 1 : 0) : null, widget_count: ok ? res.widgetCount : null,
         error_text: res.errorText ?? null, seconds,
         headings: ok ? res.headings : [], issues,
+        platform: ok ? res.platform : [], documents: ok ? res.documents : [],
       });
       done++;
       log(`${done}/${total}`, task.url, `${res.state}${ok ? ` · ${issues.length} issue(s)` : ''} · ${seconds.toFixed(1)}s`);

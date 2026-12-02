@@ -10,7 +10,11 @@ Plan: `docs/atlas-a11y-audit-plan.md` (read §1b before touching selectors or ch
 - Audience: Atlas Admins. Issue text must be plain language and say what to change.
 
 ## Conventions
-- Node >= 22.13, CommonJS, built-in `node:sqlite`. Only runtime dependency: `playwright`.
+- Node >= 22.13, CommonJS, built-in `node:sqlite`. Runtime dependencies: `playwright`, `axe-core` (pinned).
+- Checks: `src/checks/headings.js` (outline), `src/checks/content.js` (images, tables, links,
+  structure, embeds; facts collected in the page, rules in Node), `src/checks/axe.js` (axe-core,
+  author regions only, fixed rule list). Each issue sets `fix_by` and `check_area`; fix text lives
+  in `src/lib/fixes.js`. Simpplr template problems go to `platform_findings`, never `issues`.
 - Runs on an FCPS Windows PC with Edge (`channel: "msedge"`), SSO via `auth-state.json`.
 - Selectors: match on `data-testid`, `id^=`, plain BEM classes (`Hero-heading`) or
   `[class*="Module-name"]`. Never on CSS-module build hashes (`___NvAYW`).

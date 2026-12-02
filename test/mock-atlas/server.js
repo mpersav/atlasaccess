@@ -39,7 +39,7 @@ ${related}`;
 
 const eventPage = adminBar('Event') + `
 <h1 class="Hero-heading">Bodhi Day</h1>
-${body('<p>Short body, <a href="/a" target="_blank">link</a></p>')}
+${body('<p>Short body, <a href="/a" target="_blank">Bodhi Day schedule</a></p>')}
 <div class="EventSidebar-item"><h3>Location</h3></div><div class="EventSidebar-item"><h3>Author</h3></div>
 ${related}`;
 
@@ -65,13 +65,41 @@ setTimeout(() => {
 }, 300);
 </script>`;
 
+// Phase 2 sample: one example of each content problem, plus template parts that must be ignored.
+const phase2Page = adminBar('Page') + `
+<h1 class="Hero-heading">Phase 2 Sample</h1>
+<img class="Banner-image" src="/cover.jpg">
+${body(`
+  <p>Intro text.</p>
+  <img src="/no-alt.png" style="width:200px">
+  <p>Step 1: Open the menu:</p>
+  <div data-testid="image-node-view-wrapper"><img data-node-image src="/uploads/screenshot-menu.png" alt="" style="width:600px;height:300px;display:block"></div>
+  <p><img src="/x/IMG_1234.jpg" alt="IMG_1234.jpg" style="width:100px"></p>
+  <p><img src="/x/bus.jpg" alt="image of a school bus" style="width:100px"></p>
+  <p><a href="/somewhere"><img src="/x/arrow.png" alt="" style="width:20px"></a></p>
+  <table><tr><td>Name</td><td>Room</td><td>Phone</td></tr><tr><td>A</td><td>1</td><td>11</td></tr><tr><td>B</td><td>2</td><td>22</td></tr><tr><td>C</td><td>3</td><td>33</td></tr></table>
+  <table><tr><td><h3>Jane Doe</h3>Principal</td></tr><tr><td><h3>John Roe</h3>Teacher</td></tr></table>
+  <table><tr><th style="color:#bbbbbb;background:#ffffff">Form</th><th>Number</th></tr><tr><td>a</td><td>1</td></tr><tr><td>b</td><td>2</td></tr><tr><td>c</td><td>3</td></tr><tr><td>d</td><td>4</td></tr></table>
+  <p><a href="/a">click here</a> and <a href="https://example.org/page">https://example.org/page</a></p>
+  <p><a href="/files/benefits.pdf">Benefits form</a> <a href="/b" target="_blank">Staff portal</a></p>
+  <p><a href="/cal1">Calendar</a> <a href="/cal2">Calendar</a></p>
+  <p><strong>Important Dates</strong></p>
+  <p>The dates are listed here.</p>
+  <p>• First item</p>
+  <p>• Second item</p>
+  <h2>⭐ Favorites</h2>
+  <p>To submit, click the green button below.</p>
+  <iframe src="https://www.youtube.com/embed/abc" title="undefined"></iframe>
+`)}
+${related}`;
+
 const errorPage = (word) => `<div class="ContentError"><h1 class="ContentError-module-heading___Zq12">${word} not available</h1></div>`;
 
 function start(port = 0) {
   let dropCount = 0;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
-    const send = (html, code = 200) => { res.writeHead(code, { 'content-type': 'text/html' }); res.end(html); };
+    const send = (html, code = 200) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8' }); res.end(html); };
     switch (url.pathname) {
       case '/app.css': res.writeHead(200, { 'content-type': 'text/css' }); return res.end('body{font-family:sans-serif}');
       case '/site/s1/page/p1': return send(shell(contentPage));
@@ -86,6 +114,7 @@ function start(port = 0) {
       // A real page that merely mentions the words must stay ok.
       case '/site/s1/page/mentions': return send(shell('<h1 class="Hero-heading">Troubleshooting</h1>' + body('<h2>Page not found</h2><p>If a site is deactivated, ask the owner.</p>')));
       case '/site/s1/album/a1': return send(shell(adminBar('Album') + '<h1 class="Hero-heading">Spring Gala Photos</h1><div class="Album-grid"><img src="/p1.jpg" alt="Students on stage"><img src="/p2.jpg"></div>'));
+      case '/site/s6/page/p2': return send(shell(phase2Page));
       case '/site/s1/page/slow': return send('<!doctype html><title>Atlas</title><div id="root"></div>'); // never renders
       case '/site/s1/page/flaky': // 503 on the first request, works after
         if (dropCount++ === 0) { res.writeHead(503); return res.end('busy'); }
