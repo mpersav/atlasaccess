@@ -35,7 +35,7 @@ function audit(args) {
   const server = await start();
   const base = `http://127.0.0.1:${server.address().port}`;
   const urls = ['/site/s1/page/p1', '/site/s1/event/e1', '/site/s1/dashboard', '/site/s2/page/gone',
-    '/site/s2/event/gone', '/site/s3/page/x', '/site/s1/page/slow', '/site/s1/page/flaky', '/site/s4/dashboard', '/site/s5/dashboard', '/site/s1/page/mentions',
+    '/site/s2/event/gone', '/site/s3/page/x', '/site/s1/page/slow', '/site/s1/page/flaky', '/site/s4/dashboard', '/site/s5/dashboard', '/site/s1/page/mentions', '/site/s1/album/a1',
     '/site/s1/page/p1/', '/site/s1', '/site/s1/landing-page/dashboard/', '/site/s1/file/abc', '/docs/handbook.pdf', '# comment', ''].map((u) => (u.startsWith('/') ? base + u : u));
   fs.writeFileSync(path.join(TMP, 'urls.txt'), urls.join('\n'));
   fs.writeFileSync(path.join(TMP, 'expired.txt'), `${base}/site/s1/page/expired\n`);
@@ -48,14 +48,14 @@ function audit(args) {
     const page = (p) => db.prepare('SELECT * FROM pages WHERE url = ?').get(base + p);
     const issues = (p) => db.prepare('SELECT issue_type, region, heading_level, details FROM issues WHERE url = ? ORDER BY seq').all(base + p);
     const count = db.prepare('SELECT COUNT(*) n FROM pages').get().n;
-    assert.equal(count, 11, 'dedupe + skip rules (incl. 3 landing-page forms): 11 unique page URLs');
+    assert.equal(count, 12, 'dedupe + skip rules (incl. 3 landing-page forms): 12 unique page URLs');
 
     const states = Object.fromEntries(db.prepare('SELECT url, state FROM pages').all().map((x) => [x.url.replace(base, ''), x.state]));
     assert.deepEqual(states, {
       '/site/s1/page/p1': 'ok', '/site/s1/event/e1': 'ok', '/site/s1/dashboard': 'ok',
       '/site/s2/page/gone': 'page_unavailable', '/site/s2/event/gone': 'event_unavailable',
       '/site/s3/page/x': 'site_deactivated', '/site/s1/page/slow': 'timeout', '/site/s1/page/flaky': 'ok',
-      '/site/s4/dashboard': 'site_deactivated', '/site/s5/dashboard': 'page_not_found', '/site/s1/page/mentions': 'ok',
+      '/site/s4/dashboard': 'site_deactivated', '/site/s5/dashboard': 'page_not_found', '/site/s1/page/mentions': 'ok', '/site/s1/album/a1': 'ok',
     });
     assert.equal(page('/site/s1/page/flaky').attempts, 2, 'network drop retried');
     assert.equal(page('/site/s1/page/slow').attempts, 2);
@@ -69,6 +69,8 @@ function audit(args) {
     assert.deepEqual(issues('/site/s1/page/p1').map((i) => i.issue_type), ['SKIPPED_LEVEL', 'EMPTY_HEADING', 'SKIPPED_LEVEL', 'MULTIPLE_H1']);
     assert.match(issues('/site/s1/page/p1')[0].details, /page title \(H1\) → H3/);
     assert.equal(p1.status, 'Review');
+
+    assert.equal(page('/site/s1/album/a1').page_type, 'album');
 
     // Event: template "Event" H1 and sidebar "Location"/"Author" H3s are excluded → clean.
     const e1 = page('/site/s1/event/e1');
@@ -89,7 +91,7 @@ function audit(args) {
     // Run 2: resume with a higher attempt cap → only the timeout page is retried.
     r = await audit(['--urls', path.join(TMP, 'urls.txt'), '--max-attempts', '3']);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /resumed\) — 11 URLs in list.*; 1 to audit/);
+    assert.match(r.stdout, /resumed\) — 12 URLs in list.*; 1 to audit/);
     assert.equal(page('/site/s1/page/slow').attempts, 3);
 
     // Run 3: SSO redirect → stops, records nothing.

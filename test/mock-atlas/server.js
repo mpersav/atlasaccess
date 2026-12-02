@@ -85,6 +85,7 @@ function start(port = 0) {
       case '/site/s5/dashboard': return send(shell('<div class="NotFound-module-card___Ab12"><strong>Page not found</strong></div>'));
       // A real page that merely mentions the words must stay ok.
       case '/site/s1/page/mentions': return send(shell('<h1 class="Hero-heading">Troubleshooting</h1>' + body('<h2>Page not found</h2><p>If a site is deactivated, ask the owner.</p>')));
+      case '/site/s1/album/a1': return send(shell(adminBar('Album') + '<h1 class="Hero-heading">Spring Gala Photos</h1><div class="Album-grid"><img src="/p1.jpg" alt="Students on stage"><img src="/p2.jpg"></div>'));
       case '/site/s1/page/slow': return send('<!doctype html><title>Atlas</title><div id="root"></div>'); // never renders
       case '/site/s1/page/flaky': // 503 on the first request, works after
         if (dropCount++ === 0) { res.writeHead(503); return res.end('busy'); }

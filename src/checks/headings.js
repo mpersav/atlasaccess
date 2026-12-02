@@ -237,7 +237,7 @@ function evaluateHeadings(ex) {
     }
     walk(vis.filter((h) => h.region === 'body'), 1, { widgetTitle: false, baseLabel: 'site title (H1)', titleName: 'site title' });
   } else {
-    const name = type === 'event' ? 'event title' : 'page title';
+    const name = type === 'event' ? 'event title' : type === 'album' ? 'album title' : 'page title';
     walk(vis.filter((h) => h.region === 'body'), 1, { widgetTitle: false, baseLabel: `${name} (H1)`, titleName: name });
   }
 

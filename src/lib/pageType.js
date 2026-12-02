@@ -13,6 +13,7 @@ function parseAtlasUrl(url) {
   let pageType = 'other';
   if (section === 'page' && contentId) pageType = 'content';
   else if (section === 'event' && contentId) pageType = 'event';
+  else if (section === 'album' && contentId) pageType = 'album';
   else if (section === 'dashboard' || (siteId && !section) || /\/landing-page(\/|$)/i.test(path)) pageType = 'landing';
 
   return { siteId, contentId, pageType };
