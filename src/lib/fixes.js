@@ -76,7 +76,7 @@ function howToFix(r) {
     case 'DOCUMENT_LINK_UNLABELED':
       return 'Add the file type to the link text, e.g. "Benefits guide (PDF)".';
     case 'NEW_WINDOW_NO_WARNING':
-      return 'Add "(opens in new tab)" to the link text, or make the link open in the same tab.';
+      return 'Make links to other Atlas pages open in the same tab (untick "open in new tab"), or add "(opens in new tab)" to the link text.';
     case 'AXE_LINK_IN_TEXT_BLOCK':
       return 'Make links inside paragraphs stand out by more than color, e.g. keep them underlined.';
     // ---- color
@@ -148,7 +148,7 @@ const ISSUE_LABEL = {
   AXE_TABLE_DUPLICATE_NAME: 'Table caption repeats summary', AXE_SCOPE_ATTR_VALID: 'Invalid table scope',
   AXE_LINK_NAME: 'Link has no text', VAGUE_LINK_TEXT: 'Unclear link text', URL_AS_LINK_TEXT: 'Web address as link text',
   SAME_TEXT_DIFFERENT_LINKS: 'Same link text, different destinations', DOCUMENT_LINK_UNLABELED: 'Document link without file type',
-  NEW_WINDOW_NO_WARNING: 'Opens new tab without warning', AXE_LINK_IN_TEXT_BLOCK: 'Link only distinguished by color',
+  NEW_WINDOW_NO_WARNING: 'Atlas link opens new tab without warning', AXE_LINK_IN_TEXT_BLOCK: 'Link only distinguished by color',
   AXE_COLOR_CONTRAST: 'Low text contrast',
   FAKE_HEADING: 'Bold text used as a heading', FAKE_LIST: 'Typed bullets instead of a list', ALL_CAPS_TEXT: 'Long text in ALL CAPS',
   UNDERLINE_NOT_LINK: 'Underlined text that is not a link', EMOJI_START: 'Starts with an emoji', LONG_HEADING: 'Very long heading',

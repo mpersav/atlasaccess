@@ -117,6 +117,7 @@ function collectInPage() {
       out.links.push({
         region, text: accName(a), href: a.href, rawHref: a.getAttribute('href'),
         target: a.getAttribute('target') || '', title: a.getAttribute('title') || '',
+        internal: (() => { try { return new URL(a.href).host === location.host; } catch { return false; } })(),
         selector: cssPath(a), snippet: snippet(a),
       });
     }
@@ -172,6 +173,8 @@ const VIDEO = /youtube\.com|youtu\.be|vimeo\.com|microsoftstream\.com|\/stream\b
 const FORM = /forms\.office\.com|forms\.microsoft\.com|docs\.google\.com\/forms|forms\.gle|surveymonkey|qualtrics|jotform/i;
 const SENSORY = /\b(in|shown in|highlighted in|marked in|text in) (red|green|blue|yellow|orange|purple|bold red)\b|\b(red|green|blue|yellow|orange) (button|text|box|link|icon|arrow|circle|items?)\b|\b(see|shown|listed|located|found|click the \w+) (on the )?(right|left|above|below)\b|\b(round|square|circular) (button|icon)\b/i;
 const EMOJI = /^\p{Extended_Pictographic}/u;
+// Atlas file/download links count as documents.
+const ATLAS_FILE = /\/(file|files|download|attachment)s?\/|\/api\/.*\/(file|download)/i;
 const NEW_WINDOW_HINT = /new (window|tab)|opens? in|external/i;
 
 function issue(o) {
@@ -301,9 +304,11 @@ function evaluateContent(f, pageType) {
       issues.push(issue({ ...common, type: 'URL_AS_LINK_TEXT', conformance: 'needs_review', severity: 'minor',
         details: 'Link text is a web address, which screen readers read out character by character. Use a short description instead' }));
     }
-    if (l.target === '_blank' && !NEW_WINDOW_HINT.test(l.text + ' ' + l.title)) {
+    // New tabs are expected for external sites/apps and documents (Atlas practice);
+    // only a link to another Atlas page opening in a new tab is reported.
+    if (l.target === '_blank' && l.internal && !isDoc && !ATLAS_FILE.test(href) && !NEW_WINDOW_HINT.test(l.text + ' ' + l.title)) {
       issues.push(issue({ ...common, type: 'NEW_WINDOW_NO_WARNING', conformance: 'best_practice', wcag: '3.2.5', severity: 'minor',
-        details: 'Link opens in a new window/tab without saying so' }));
+        details: 'Link to another Atlas page opens in a new tab without saying so' }));
     }
     if (EMOJI.test(l.text)) {
       issues.push(issue({ ...common, type: 'EMOJI_START', conformance: 'best_practice', severity: 'minor', details: 'Link text starts with an emoji, which screen readers read aloud first' }));
@@ -325,7 +330,7 @@ function evaluateContent(f, pageType) {
   // 100 raw web addresses needs one fix instruction, not 100 rows.
   const MERGE = {
     URL_AS_LINK_TEXT: (n) => `${n} link${n > 1 ? 's use' : ' uses'} a web address as link text, which screen readers read out character by character. Use short descriptions instead`,
-    NEW_WINDOW_NO_WARNING: (n) => `${n} link${n > 1 ? 's open' : ' opens'} in a new tab without saying so`,
+    NEW_WINDOW_NO_WARNING: (n) => `${n} link${n > 1 ? 's' : ''} to other Atlas pages open${n > 1 ? '' : 's'} in a new tab without saying so`,
     DOCUMENT_LINK_UNLABELED: (n) => `${n} link${n > 1 ? 's open' : ' opens'} a document (PDF, Word…) but the link text doesn't say so. Add the file type, e.g. "Benefits guide (PDF)"`,
   };
   for (const [type, text] of Object.entries(MERGE)) {

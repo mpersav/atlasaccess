@@ -81,7 +81,7 @@ ${body(`
   <table><tr><td><h3>Jane Doe</h3>Principal</td></tr><tr><td><h3>John Roe</h3>Teacher</td></tr></table>
   <table><tr><th style="color:#bbbbbb;background:#ffffff">Form</th><th>Number</th></tr><tr><td>a</td><td>1</td></tr><tr><td>b</td><td>2</td></tr><tr><td>c</td><td>3</td></tr><tr><td>d</td><td>4</td></tr></table>
   <p><a href="/a">click here</a> and <a href="https://example.org/page">https://example.org/page</a> <a href="https://example.org/two">https://example.org/two</a> <a href="https://example.org/three">www.example.org/three</a></p>
-  <p><a href="/files/benefits.pdf">Benefits form</a> <a href="/b" target="_blank">Staff portal</a></p>
+  <p><a href="/files/benefits.pdf" target="_blank">Benefits form</a> <a href="/b" target="_blank">Staff portal</a> <a href="https://www.doe.virginia.gov/" target="_blank">VDOE</a> <a href="https://fcps.schoology.com/" target="_blank">Schoology</a></p>
   <p><a href="/cal1">Calendar</a> <a href="/cal2">Calendar</a></p>
   <p><strong>Important Dates</strong></p>
   <p>The dates are listed here.</p>

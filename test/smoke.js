@@ -86,6 +86,8 @@ function audit(args) {
     assert.equal(p2.filter((i) => i.issue_type === 'URL_AS_LINK_TEXT').length, 1, 'per-link advice merged per page');
     assert.match(db.prepare("SELECT details FROM issues WHERE url = ? AND issue_type = 'URL_AS_LINK_TEXT'").get(base + '/site/s6/page/p2').details, /^3 links use/);
     assert.equal(page('/site/s6/page/p2').status, 'Fail');
+    const nw = db.prepare("SELECT element, details FROM issues WHERE url = ? AND issue_type = 'NEW_WINDOW_NO_WARNING'").all(base + '/site/s6/page/p2');
+    assert.deepEqual(nw.map((x) => x.element), ['Staff portal'], 'new tab: only the Atlas page link, not external apps or documents');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').fix_by, 'Site owner');
     assert.equal(p2.find((i) => i.issue_type === 'TABLE_NO_HEADERS').conformance, 'needs_review');
     assert.ok(!types.has('AXE_HEADING_ORDER') && !types.has('AXE_REGION'), 'heading/landmark rules left to custom checks');

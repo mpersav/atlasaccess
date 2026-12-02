@@ -121,7 +121,9 @@ label, a likely-deactivated flag and its people. Import both exports before
   broken header markup (WCAG failure); missing caption (best practice).
 - **Links:** links with no text (WCAG failure); unclear text, web addresses as text, same text to
   different places (needs review); document links without file type, new tab without warning
-  (best practice). Every document link is listed in `documents.csv`.
+  (best practice). New-tab links are reported only when they point to another Atlas page:
+  external sites, apps and documents are expected to open in a new tab. Every document link is
+  listed in `documents.csv`.
 - **Color:** text contrast, including table headers and editor colors (WCAG failure); text on
   images (needs review).
 - **Structure:** bold lines used as headings, typed bullets instead of lists, instructions that
