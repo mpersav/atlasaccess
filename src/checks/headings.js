@@ -75,12 +75,23 @@ function extractHeadingsInPage(pageType) {
     return out.replace(/\s+/g, ' ').trim();
   }
 
+  // Alt text of images in a heading, even if the image is not shown yet: the
+  // audit blocks image downloads, and Atlas may hide an image until it loads.
+  // In a normal browser the image loads and its alt text names the heading.
+  function imageAlts(el) {
+    return [...el.querySelectorAll('img')].filter((i) => !i.closest('[aria-hidden="true"]'))
+      .map((i) => (i.getAttribute('alt') || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  }
+
   function describe(el, region, widgetIndex) {
     const level = headingLevel(el);
     if (level == null) return null;
     return {
       region, widgetIndex, level,
-      text: accName(el).slice(0, 500),
+      text: (accName(el) || imageAlts(el)).slice(0, 500),
+      // Heading holding only an image with no alt text (reported with its own fix).
+      imageNoAlt: !accName(el) && !imageAlts(el) && !!el.querySelector('img'),
+      snippet: accName(el) ? null : el.outerHTML.replace(/\s+/g, ' ').slice(0, 300),
       tag: el.tagName.toLowerCase() + (el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : ''),
       hidden: hiddenFromAT(el),
     };
@@ -165,6 +176,7 @@ function issue(issueType, severity, wcag, region, h, details, conformance = 'bes
   return {
     issueType, ruleId: `atlas-${issueType.toLowerCase().replace(/_/g, '-')}`, severity, wcag, region, conformance,
     headingLevel: h ? h.level : null, headingText: h ? h.text : null, details,
+    snippet: h && h.snippet ? h.snippet : null,
   };
 }
 
@@ -190,7 +202,8 @@ function evaluateHeadings(ex) {
   }
 
   const checkEmpty = (h) => {
-    if (!h.text) issues.push(issue('EMPTY_HEADING', 'minor', WCAG.empty, h.region, h, `Empty H${h.level}`));
+    if (!h.text) issues.push(issue('EMPTY_HEADING', 'minor', WCAG.empty, h.region, h,
+      h.imageNoAlt ? `H${h.level} contains only an image with no alt text` : `Empty H${h.level}`));
   };
 
   // Walks a sequence of author headings that sits under a parent of level `base`.

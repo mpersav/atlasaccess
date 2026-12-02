@@ -80,7 +80,7 @@ function audit(args) {
       'TABLE_NO_HEADERS', 'LAYOUT_TABLE', 'TABLE_NO_CAPTION', 'VAGUE_LINK_TEXT', 'URL_AS_LINK_TEXT', 'DOCUMENT_LINK_UNLABELED',
       'NEW_WINDOW_NO_WARNING', 'SAME_TEXT_DIFFERENT_LINKS', 'FAKE_HEADING', 'FAKE_LIST', 'EMOJI_START', 'SENSORY_INSTRUCTION',
       'EMBED_TITLE_MEANINGLESS', 'VIDEO_CHECK_CAPTIONS']) assert.ok(types.has(t), `phase 2 check found ${t}`);
-    assert.equal(p2.filter((i) => i.issue_type === 'ALT_TEXT_QUALITY').length, 2, 'file-name alt and "image of" alt');
+    assert.equal(p2.filter((i) => i.issue_type === 'ALT_TEXT_QUALITY').length, 3, 'file-name alt, "image of" alt, alt ending in "image"');
     assert.ok(!p2.some((i) => /related|Related content/i.test(String(i.selector) + String(i.snippet))), 'related content never reported');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').conformance, 'wcag_failure');
     assert.equal(p2.filter((i) => i.issue_type === 'URL_AS_LINK_TEXT').length, 1, 'per-link advice merged per page');
@@ -89,6 +89,12 @@ function audit(args) {
     const nw = db.prepare("SELECT element, details FROM issues WHERE url = ? AND issue_type = 'NEW_WINDOW_NO_WARNING'").all(base + '/site/s6/page/p2');
     assert.deepEqual(nw.map((x) => x.element), ['Staff portal'], 'new tab: only the Atlas page link, not external apps or documents');
     assert.equal(p2.find((i) => i.issue_type === 'AXE_IMAGE_ALT').fix_by, 'Site owner');
+    // Image-only headings: alt text names the heading (even before the image loads); no alt → specific message.
+    const empt = db.prepare("SELECT details, snippet FROM issues WHERE url = ? AND issue_type = 'EMPTY_HEADING' AND heading_level = 2").all(base + '/site/s6/page/p2');
+    assert.deepEqual(empt.map((x) => x.details), ['H2 contains only an image with no alt text']);
+    assert.match(empt[0].snippet, /banner2/);
+    assert.ok(db.prepare("SELECT 1 FROM headings WHERE url = ? AND text = 'reminders image'").get(base + '/site/s6/page/p2'), 'image alt used as heading text');
+    assert.ok(db.prepare("SELECT 1 FROM issues WHERE url = ? AND issue_type = 'ALT_TEXT_QUALITY' AND details LIKE '%ends with ' || char(34) || 'image%'").get(base + '/site/s6/page/p2'), 'alt ending in "image" flagged');
     // Accordions: text in collapsed panels (hidden="until-found", closed <details>) is checked.
     const acc = db.prepare("SELECT issue_type, element, heading_level FROM issues WHERE url = ? AND (element IN ('Read more','Learn more') OR (issue_type = 'EMPTY_HEADING' AND heading_level = 4))").all(base + '/site/s6/page/p2');
     assert.ok(acc.some((x) => x.issue_type === 'EMPTY_HEADING'), 'empty heading inside a closed accordion found');

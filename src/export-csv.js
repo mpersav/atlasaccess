@@ -41,7 +41,7 @@ const ISSUES = [
   ['issue_type', 'i.issue_type'],
   ['what_is_wrong', 'i.details'], ['suggested_fix_by', "COALESCE(i.fix_by, 'Admin')"],
   ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
-  ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
+  ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN CASE WHEN COALESCE(i.wcag, '') = '' THEN 'Best practice' ELSE 'Best practice (helps ' || i.wcag || ')' END ELSE 'Review against ' || i.wcag END`],
   ['severity', 'i.severity'], ['check_area', "COALESCE(i.check_area, 'headings')"],
   ['element', "COALESCE(i.element, i.heading_text)"], ['image_src', 'i.image_src'], ['snippet', 'i.snippet'],
   ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['region', 'i.region'], ['selector', 'i.selector'],

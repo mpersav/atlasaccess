@@ -193,6 +193,7 @@ function altProblems(alt, ctx) {
   if (FILE_NAME.test(a) || (base && a.toLowerCase() === decodeURIComponent(base).toLowerCase())) out.push('alt text is a file name');
   if (ALT_GENERIC.test(a)) out.push(`alt text "${a}" doesn't describe the image`);
   else if (ALT_PREFIX.test(a)) out.push('alt text starts with "image of / picture of" (screen readers already say "image")');
+  else if (/\s(image|picture|graphic|photo|icon)$/i.test(a)) out.push(`alt text ends with "${a.split(/\s+/).pop()}" (screen readers already say "image")`);
   if (a.length > 150) out.push(`alt text is long (${a.length} characters); put details in the page text instead`);
   if (ctx.pageTitle && a.toLowerCase() === ctx.pageTitle.toLowerCase()) out.push('alt text repeats the page title');
   else if (ctx.caption && a.toLowerCase() === ctx.caption.toLowerCase()) out.push('alt text repeats the caption');

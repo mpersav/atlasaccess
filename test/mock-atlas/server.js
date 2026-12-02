@@ -88,6 +88,8 @@ ${body(`
   <p>• First item</p>
   <p>• Second item</p>
   <h2>⭐ Favorites</h2>
+  <h2><span data-testid="image-node-view-wrapper"><img data-node-image src="/x/reminders.png" alt="reminders image" style="visibility:hidden" onload="this.style.visibility='visible'"></span></h2>
+  <h2><span><img src="/x/banner2.png" alt="" style="width:300px"></span></h2>
   <p>To submit, click the green button below.</p>
   <iframe src="https://www.youtube.com/embed/abc" title="undefined"></iframe>
   <div data-type="details"><button type="button"></button><div><summary class="detail-title"><h3>Homebound forms</h3></summary>

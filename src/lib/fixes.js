@@ -27,6 +27,7 @@ function howToFix(r) {
         ? `Change ${text} from Heading 1 to Heading 4: the site title is the page's only Heading 1, and widget titles are Heading 3.`
         : `Change ${text} from Heading 1 to Heading 2: the page title is already the Heading 1.`;
     case 'EMPTY_HEADING':
+      if (/only an image/.test(d)) return `Edit the image in this Heading ${level || ''} and add alt text with the heading's words (e.g. "Reminders"), or replace the image with typed heading text.`.replace('Heading  ', 'Heading ');
       return r.region === 'widget_title'
         ? 'Give this widget a title, or turn its title off in the widget settings.'
         : `Delete the empty Heading ${level || ''}, or change it to Normal text. It is usually a blank line formatted as a heading; screen readers announce it as an empty heading.`.replace('Heading  ', 'Heading ');

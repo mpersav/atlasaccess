@@ -20,6 +20,7 @@ const { runHeadingCheck } = require('./checks/headings');
 const { runContentChecks } = require('./checks/content');
 const { runAxe } = require('./checks/axe');
 const { expandCollapsed } = require('./lib/expand');
+const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 const db = require('./lib/db');
 const { printSummary } = require('./summary');
 
@@ -103,7 +104,10 @@ async function main() {
     ctx.context = await browser.newContext({ storageState: args.auth, viewport: { width: 1366, height: 900 }, bypassCSP: true });
     await ctx.context.route('**/*', (route) => {
       const req = route.request();
-      if (BLOCKED_TYPES.has(req.resourceType()) || ANALYTICS.test(req.url())) return route.abort('blockedbyclient');
+      if (ANALYTICS.test(req.url())) return route.abort('blockedbyclient');
+      // Images: a 1×1 placeholder instead of the download, so Atlas shows the image element as loaded.
+      if (req.resourceType() === 'image') return route.fulfill({ status: 200, contentType: 'image/gif', body: PIXEL });
+      if (BLOCKED_TYPES.has(req.resourceType())) return route.abort('blockedbyclient');
       return route.continue();
     });
     ctx.gen++;
