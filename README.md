@@ -61,6 +61,13 @@ node src/inspect-landing.js https://atlas.fcps.edu/site/SITE_ID/dashboard
 `summary` prints the state breakdown, seconds per page, issue counts and sites that look
 deactivated. `export` writes `reports/<date>-run<N>/{pages,issues,headings}.csv`.
 
+## Working through the issues
+
+`issues.csv` is ordered for triage. Each row has a stable `issue_id` (the same issue on the
+same page keeps its ID in later runs), the site and page, `what_is_wrong`, a plain-language
+`how_to_fix`, a `suggested_fix_by` (Admin or Site owner; admins decide), the site's owners
+and managers, and empty `decision`, `status` and `notes` columns for admins to fill in.
+
 ## Content export (site names, authors)
 
 Save the Atlas content export ("Currently published" CSV) in `data\` and import it:

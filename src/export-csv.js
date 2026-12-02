@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, latestRunId } = require('./lib/db');
+const { howToFix, fixBy, issueId, ISSUE_LABEL } = require('./lib/fixes');
 
 // Site details and people (from src/import-sites.js; site name falls back to
 // the content export). People are "Name <email>; ..." so they paste into Outlook.
@@ -33,14 +34,35 @@ const PAGES = [
   ...siteCols('p.site_id'), ['author', 'c.author'], ['author_status', 'c.author_status'],
   ['content_status', 'c.content_status'], ['last_validated', 'c.last_validated'],
 ];
+// Ordered for triage: what and where first, then the fix, then details.
 const ISSUES = [
-  ['url', 'i.url'], ['site_id', 'p.site_id'], ['title', 'p.page_title'], ['issue_type', 'i.issue_type'],
-  ['severity', 'i.severity'], ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['details', 'i.details'],
-  ['region', 'i.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['rule_id', 'i.rule_id'],
+  ...siteCols('p.site_id').slice(0, 1),
+  ['page_title', 'p.page_title'], ['url', 'i.url'], ['page_type', 'p.page_type'], ['content_status', 'c.content_status'],
+  ['issue_type', 'i.issue_type'],
+  ['what_is_wrong', 'i.details'],
   ['conformance', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG failure' WHEN 'needs_review' THEN 'Needs review' ELSE 'Best practice' END`],
   ['wcag', `CASE COALESCE(i.conformance, 'best_practice') WHEN 'wcag_failure' THEN 'WCAG ' || i.wcag WHEN 'best_practice' THEN 'Best practice (helps ' || i.wcag || ')' ELSE 'Review against ' || i.wcag END`],
-  ...siteCols('p.site_id'), ['author', 'c.author'], ['author_status', 'c.author_status'],
+  ['severity', 'i.severity'], ['heading_level', 'i.heading_level'], ['heading_text', 'i.heading_text'], ['region', 'i.region'],
+  ['author', 'c.author'], ['author_status', 'c.author_status'],
+  ...siteCols('p.site_id').slice(1),
+  ['site_id', 'p.site_id'], ['rule_id', 'i.rule_id'], ['state', 'p.state'],
 ];
+// Computed per row (see src/lib/fixes.js) and inserted after these columns.
+const ISSUE_EXTRAS = {
+  after: { issue_type: ['issue'], what_is_wrong: ['how_to_fix', 'suggested_fix_by'] },
+  first: ['issue_id'],
+  last: ['decision', 'status', 'notes'], // filled in by admins
+};
+function issueExtras(row, seen) {
+  const r = { ...row, details: row.what_is_wrong };
+  const k = [r.url, r.issue_type, r.region, r.heading_level, r.heading_text].join('|');
+  const occ = (seen.get(k) || 0) + 1;
+  seen.set(k, occ);
+  return {
+    issue_id: issueId(r, occ), issue: ISSUE_LABEL[r.issue_type] || r.issue_type,
+    how_to_fix: howToFix(r), suggested_fix_by: fixBy(r), decision: '', status: '', notes: '',
+  };
+}
 const HEADINGS = [
   ['url', 'h.url'], ['site_id', 'p.site_id'], ['position', 'h.seq'], ['level', 'h.level'], ['text', 'h.text'],
   ['region', 'h.region'], ['state', 'p.state'], ['page_type', 'p.page_type'], ['widget_index', 'h.widget_index'], ['tag', 'h.tag'], ['hidden', 'h.hidden'],
@@ -75,13 +97,19 @@ const esc = (v) => {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-function writeCsv(store, file, cols, from, runId) {
+function writeCsv(store, file, cols, from, runId, extras = null) {
   // __RUN__ is replaced by the (numeric) run id where a bound parameter can't reach.
   const sql = `SELECT ${cols.map(([n, e]) => `${e} AS "${n}"`).join(', ')} ${from}`.replaceAll('__RUN__', String(Number(runId)));
   const params = (from.match(/\?/g) || []).map(() => runId);
   const rows = store.prepare(sql).all(...params);
-  const out = ['﻿' + cols.map((c) => c[0]).join(',')]; // BOM so Excel reads UTF-8
-  for (const r of rows) out.push(cols.map((c) => esc(r[c[0]])).join(','));
+  let names = cols.map((c) => c[0]);
+  if (extras) {
+    names = [...extras.spec.first, ...names.flatMap((n) => [n, ...(extras.spec.after[n] || [])]), ...extras.spec.last];
+    const seen = new Map();
+    for (const r of rows) Object.assign(r, extras.fn(r, seen));
+  }
+  const out = ['\uFEFF' + names.join(',')]; // BOM so Excel reads UTF-8
+  for (const r of rows) out.push(names.map((n) => esc(r[n])).join(','));
   fs.writeFileSync(file, out.join('\r\n') + '\r\n');
   return rows.length;
 }
@@ -95,7 +123,8 @@ if (require.main === module) {
   const outDir = get('--out', path.join('reports', `${new Date().toISOString().slice(0, 10)}-run${runId}`));
   fs.mkdirSync(outDir, { recursive: true });
   const n1 = writeCsv(store, path.join(outDir, 'pages.csv'), PAGES, 'FROM pages p LEFT JOIN content c ON c.url = p.url WHERE p.run_id = ? ORDER BY p.site_id, p.url', runId);
-  const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url LEFT JOIN content c ON c.url = p.url WHERE i.run_id = ? ORDER BY p.site_id, i.url, i.seq', runId);
+  const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url LEFT JOIN content c ON c.url = p.url WHERE i.run_id = ? ORDER BY 1, i.url, i.seq', runId,
+    { spec: ISSUE_EXTRAS, fn: issueExtras });
   const n3 = writeCsv(store, path.join(outDir, 'headings.csv'), HEADINGS, 'FROM headings h JOIN pages p ON p.run_id = h.run_id AND p.url = h.url WHERE h.run_id = ? ORDER BY p.site_id, h.url, h.seq', runId);
   const n4 = writeCsv(store, path.join(outDir, 'sites.csv'), SITES, SITES_FROM, runId);
   console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4})`);

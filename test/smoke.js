@@ -105,7 +105,8 @@ function audit(args) {
       '--db', path.join(TMP, 'audit.sqlite'), '--run', '1', '--out', path.join(TMP, 'export')], { encoding: 'utf8' });
     assert.equal(ex.status, 0, ex.stderr);
     const csv = fs.readFileSync(path.join(TMP, 'export', 'issues.csv'), 'utf8');
-    assert.match(csv.split('\n')[0], /region,state/);
+    assert.match(csv.split('\n')[0], /^\uFEFFissue_id,.*how_to_fix,suggested_fix_by,.*decision,status,notes\r?$/);
+    assert.match(csv, /Change ""Team A"" from Heading 3 to Heading 2/); // CSV doubles quotes
 
     console.log('smoke test passed');
   } finally {
