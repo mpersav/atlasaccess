@@ -27,7 +27,7 @@ function extractHeadingsInPage(pageType) {
   const EXCLUDE = [
     'header.ContentAdminBar', '.Header', '[data-testid="primary-sidenav"]',
     '.Hero-breadcrumbContainer', '.Meta', '.EventSidebar-item',
-    '.TileList', '.ListingItem', '.Content-topicsAndFeedback',
+    '.TileList', '.ListingItem', '[class*="AppsGrid-module"]', '.Content-topicsAndFeedback',
     '.Content-relatedContentContainer', '.ContentBar-wrapper-revamp',
   ].join(',');
 

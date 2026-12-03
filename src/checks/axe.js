@@ -41,7 +41,7 @@ const INCLUDE = [
 ];
 const EXCLUDE = [
   'header.ContentAdminBar', '.Header', '[data-testid="primary-sidenav"]', '.Hero-breadcrumbContainer', '.Meta',
-  '.EventSidebar-item', '.TileList', '.ListingItem', '.Content-topicsAndFeedback',
+  '.EventSidebar-item', '.TileList', '.ListingItem', '[class*="AppsGrid-module"]', '.Content-topicsAndFeedback',
   '.Content-relatedContentContainer', '.ContentBar-wrapper-revamp',
   'img.ProseMirror-separator',
 ];

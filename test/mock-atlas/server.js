@@ -50,7 +50,7 @@ const widgets = [
   `<h3 id="tile-widget-heading-1">Announcements</h3>${body('<h2>Too high</h2><h4>Fine</h4><h6>Skip</h6>')}`,
   `<h3 id="tile-widget-heading-2"></h3>${body('<p>No headings</p>')}`,
   `<h3 id="tile-widget-heading-3">People</h3><div class="TileList"><div class="ListingItem"><h2>Jane Doe</h2></div></div>`,
-  `<h3 id="tile-widget-heading-4">Forms</h3>${body('<h4>Section</h4><h5>Sub</h5>')}<iframe title="undefined"></iframe>`,
+  `<h3 id="tile-widget-heading-4">Forms</h3>${body('<h4>Section</h4><h5>Sub</h5><div class="AppsGrid-module-grid___Q1w2e"><button type="button" class="AppsGrid-module-favoriteIcon___ZXQcL"></button></div>')}<iframe title="undefined"></iframe>`,
   // Container widget holding a nested grid item: its heading must be counted once.
   `<div class="grid-stack grid-stack-nested"><div class="grid-stack-item"><h3 id="tile-widget-heading-5">Benefits</h3>${body('<h3>Health Plans</h3>')}</div></div>`,
   // Titled container whose nested rich-text item has no title of its own (like "Atlas Essentials").

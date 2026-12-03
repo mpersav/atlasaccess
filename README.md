@@ -68,6 +68,12 @@ same page keeps its ID in later runs), the site and page, `what_is_wrong`, a pla
 `how_to_fix`, a `suggested_fix_by` (Admin or Site owner; admins decide), the site's owners
 and managers, and empty `decision`, `status` and `notes` columns for admins to fill in.
 
+`fix_groups.csv` collapses issues that are the same fix on the same site into one task
+(e.g. 110 identical "Back to top" buttons on one site = one row). Rows are sorted WCAG
+failures first, then by size. Each row has a `fix_group` ID; filter `issues.csv` by that ID
+to see every page in the group. Same-pattern grouping applies to axe findings (same HTML
+shape) and contrast (same color pair); other checks group by type per site.
+
 ## Content export (site names, authors)
 
 Save the Atlas content export ("Currently published" CSV) in `data\` and import it:

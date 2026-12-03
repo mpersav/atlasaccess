@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Exports a run to reports/<date>-run<N>/{pages,issues,headings,sites}.csv
+// Exports a run to reports/<date>-run<N>/{pages,issues,fix_groups,headings,sites,platform,documents}.csv
 //   node src/export-csv.js [--db data/audit.sqlite] [--run N] [--out reports/...]
 //
 // LEGACY_* below must match the header rows of the first run's CSVs so old
@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, latestRunId } = require('./lib/db');
 const { howToFix, issueId, ISSUE_LABEL } = require('./lib/fixes');
+const { groupIdOf, buildGroups, GROUP_COLUMNS } = require('./lib/groups');
 
 // Site details and people (from src/import-sites.js; site name falls back to
 // the content export). People are "Name <email>; ..." so they paste into Outlook.
@@ -52,7 +53,7 @@ const ISSUES = [
 // Computed per row (see src/lib/fixes.js) and inserted after these columns.
 const ISSUE_EXTRAS = {
   after: { issue_type: ['issue'], what_is_wrong: ['how_to_fix'] },
-  first: ['issue_id'],
+  first: ['issue_id', 'fix_group'],
   last: ['decision', 'status', 'notes'], // filled in by admins
 };
 function issueExtras(row, seen) {
@@ -60,8 +61,9 @@ function issueExtras(row, seen) {
   const k = [r.url, r.issue_type, r.region, r.heading_level, r.heading_text].join('|');
   const occ = (seen.get(k) || 0) + 1;
   seen.set(k, occ);
+  const conf = { 'WCAG failure': 'WCAG failure', 'Needs review': 'Needs review' }[row.conformance] || 'Best practice';
   return {
-    issue_id: issueId(r, occ), issue: ISSUE_LABEL[r.issue_type] || r.issue_type,
+    issue_id: issueId(r, occ), fix_group: groupIdOf({ ...row, conformance: conf }), issue: ISSUE_LABEL[r.issue_type] || r.issue_type,
     how_to_fix: howToFix(r), decision: '', status: '', notes: '',
   };
 }
@@ -128,6 +130,14 @@ function writeCsv(store, file, cols, from, runId, extras = null) {
   const out = ['\uFEFF' + names.join(',')]; // BOM so Excel reads UTF-8
   for (const r of rows) out.push(names.map((n) => esc(r[n])).join(','));
   fs.writeFileSync(file, out.join('\r\n') + '\r\n');
+  if (extras && extras.collect) extras.collect.push(...rows);
+  return rows.length;
+}
+
+function writeRows(file, names, rows) {
+  const out = ['\uFEFF' + names.join(',')];
+  for (const r of rows) out.push(names.map((n) => esc(r[n])).join(','));
+  fs.writeFileSync(file, out.join('\r\n') + '\r\n');
   return rows.length;
 }
 
@@ -140,15 +150,18 @@ if (require.main === module) {
   const outDir = get('--out', path.join('reports', `${new Date().toISOString().slice(0, 10)}-run${runId}`));
   fs.mkdirSync(outDir, { recursive: true });
   const n1 = writeCsv(store, path.join(outDir, 'pages.csv'), PAGES, 'FROM pages p LEFT JOIN content c ON c.url = p.url WHERE p.run_id = ? ORDER BY p.site_id, p.url', runId);
+  const issueRows = [];
   const n2 = writeCsv(store, path.join(outDir, 'issues.csv'), ISSUES, 'FROM issues i JOIN pages p ON p.run_id = i.run_id AND p.url = i.url LEFT JOIN content c ON c.url = p.url WHERE i.run_id = ? ORDER BY 1, i.url, i.seq', runId,
-    { spec: ISSUE_EXTRAS, fn: issueExtras });
+    { spec: ISSUE_EXTRAS, fn: issueExtras, collect: issueRows });
+  const groups = buildGroups(issueRows);
+  const n7 = writeRows(path.join(outDir, 'fix_groups.csv'), GROUP_COLUMNS, groups);
   const n3 = writeCsv(store, path.join(outDir, 'headings.csv'), HEADINGS, 'FROM headings h JOIN pages p ON p.run_id = h.run_id AND p.url = h.url WHERE h.run_id = ? ORDER BY p.site_id, h.url, h.seq', runId);
   const n4 = writeCsv(store, path.join(outDir, 'sites.csv'), SITES, SITES_FROM, runId);
   const n5 = writeCsv(store, path.join(outDir, 'platform.csv'), PLATFORM,
     'FROM platform_findings f JOIN pages p ON p.run_id = f.run_id AND p.url = f.url WHERE f.run_id = ? GROUP BY f.finding_type ORDER BY 2 DESC', runId);
   const n6 = writeCsv(store, path.join(outDir, 'documents.csv'), DOCUMENTS,
     'FROM documents d JOIN pages p ON p.run_id = d.run_id AND p.url = d.url LEFT JOIN content c ON c.url = p.url WHERE d.run_id = ? ORDER BY 1, d.url, d.seq', runId);
-  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4}), platform.csv (${n5}), documents.csv (${n6})`);
+  console.log(`Wrote ${outDir}: pages.csv (${n1}), issues.csv (${n2}), headings.csv (${n3}), sites.csv (${n4}), platform.csv (${n5}), documents.csv (${n6}), fix_groups.csv (${n7} groups)`);
 }
 
 module.exports = { writeCsv };

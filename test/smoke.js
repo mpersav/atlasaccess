@@ -124,6 +124,7 @@ function audit(args) {
     assert.equal(db.prepare("SELECT COUNT(*) n FROM headings WHERE text = 'Help'").get().n, 1, 'container title recorded once');
     assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND issue_type = 'EMBED_TITLE_MEANINGLESS'").get(base + '/site/s1/dashboard').n, 1, 'widget iframe title="undefined"');
     assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND snippet LIKE '%Jane Doe%'").get(base + '/site/s1/dashboard').n, 0, 'people list widget not audited');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM issues WHERE url = ? AND snippet LIKE '%AppsGrid%'").get(base + '/site/s1/dashboard').n, 0, 'Apps widget (template) not audited');
     assert.equal(db.prepare("SELECT COUNT(*) n FROM headings WHERE text = 'Health Plans'").get().n, 1, 'nested widget heading counted once');
 
     // Run 2: resume with a higher attempt cap → only the timeout page is retried.
@@ -145,6 +146,11 @@ function audit(args) {
     const csv = fs.readFileSync(path.join(TMP, 'export', 'issues.csv'), 'utf8');
     assert.match(csv.split('\n')[0], /^\uFEFFissue_id,.*how_to_fix,suggested_fix_by,.*decision,status,notes\r?$/);
     assert.match(csv, /Change ""Team A"" from Heading 3 to Heading 2/); // CSV doubles quotes
+    assert.match(csv.split('\n')[0], /^\uFEFFissue_id,fix_group,/);
+    const groups = fs.readFileSync(path.join(TMP, 'export', 'fix_groups.csv'), 'utf8').split('\r\n');
+    assert.match(groups[0], /^\uFEFFfix_group,priority,site_name,/);
+    assert.match(groups[1], /^G-[0-9A-F]{8},1,/, 'WCAG failures first');
+    assert.ok(groups.length > 5 && groups.length - 2 < csv.split('\r\n').length - 2, 'fewer groups than issues');
 
     console.log('smoke test passed');
   } finally {
